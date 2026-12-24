@@ -452,7 +452,7 @@ export default function LocalFolderPage() {
       <CenteredMessage title="No folder open" message="Pick a folder from your computer to start editing.">
         <button
           onClick={pickFolder}
-          className="mt-4 bg-(--accent) hover:brightness-110 text-white px-4 h-9 rounded-md text-[13px] font-medium transition"
+          className="mt-4 bg-(--accent) hover:brightness-110 text-white px-4 h-9 rounded-md text-[14px] font-medium transition"
         >
           Choose Folder
         </button>
@@ -468,7 +468,7 @@ export default function LocalFolderPage() {
       >
         <button
           onClick={grantAccess}
-          className="mt-4 bg-(--accent) hover:brightness-110 text-white px-4 h-9 rounded-md text-[13px] font-medium transition"
+          className="mt-4 bg-(--accent) hover:brightness-110 text-white px-4 h-9 rounded-md text-[14px] font-medium transition"
         >
           Grant Access
         </button>
@@ -491,7 +491,7 @@ export default function LocalFolderPage() {
           </Link>
         </div>
 
-        <div className="flex items-center justify-center gap-1.5 text-[13px] font-medium text-(--text-secondary) truncate">
+        <div className="flex items-center justify-center gap-1.5 text-[14px] font-medium text-(--text-secondary) truncate">
           <IconFolder className="w-3.5 h-3.5 text-(--accent) shrink-0" />
           {folderName}
           {saving && <span className="text-(--text-tertiary) font-normal"> · Saving…</span>}
@@ -501,7 +501,7 @@ export default function LocalFolderPage() {
           <button
             onClick={runActive}
             disabled={!activeFile || !isRunnable(activeFile.name) || running}
-            className="flex items-center gap-1.5 bg-(--accent-run) hover:bg-(--accent-run-hover) disabled:bg-black/[.06] disabled:dark:bg-white/[.08] disabled:text-(--text-tertiary) text-white text-[12.5px] font-medium h-7 px-3 rounded-md transition-colors"
+            className="flex items-center gap-1.5 bg-(--accent-run) hover:bg-(--accent-run-hover) disabled:bg-black/[.06] disabled:dark:bg-white/[.08] disabled:text-(--text-tertiary) text-white text-[13.5px] font-medium h-7 px-3 rounded-md transition-colors"
           >
             <IconPlay className="w-3 h-3" />
             {running ? "Running…" : "Run"}
@@ -570,7 +570,7 @@ export default function LocalFolderPage() {
           <span className="absolute inset-y-0 left-1/2 -translate-x-1/2 w-0.5 bg-transparent group-hover:bg-(--accent)/50 group-active:bg-(--accent)" />
         </div>
         <div style={{ width: consoleResize.width }} className="shrink-0 flex flex-col">
-          <div className="flex items-center h-8 border-b border-(--border-hairline) bg-(--surface-panel) shrink-0 text-[11px] font-semibold uppercase tracking-wide">
+          <div className="flex items-center h-8 border-b border-(--border-hairline) bg-(--surface-panel) shrink-0 text-[12px] font-semibold uppercase tracking-wide">
             <button
               onClick={() => setRightPanel("terminal")}
               className={`px-3 h-full ${rightPanel === "terminal" ? "text-(--text-primary) border-b-2 border-(--accent) -mb-px" : "text-(--text-tertiary)"}`}
@@ -626,11 +626,11 @@ function CenteredMessage({
   return (
     <div className="min-h-screen flex items-center justify-center bg-(--surface-panel) text-(--text-primary) p-6">
       <div className="max-w-sm text-center">
-        <h1 className="text-[17px] font-semibold mb-2">{title}</h1>
-        <p className="text-(--text-secondary) text-[13px] leading-relaxed">{message}</p>
+        <h1 className="text-[18px] font-semibold mb-2">{title}</h1>
+        <p className="text-(--text-secondary) text-[14px] leading-relaxed">{message}</p>
         {children}
         <div className="mt-4">
-          <Link href="/" className="inline-flex items-center gap-1 text-(--accent) hover:underline text-[13px]">
+          <Link href="/" className="inline-flex items-center gap-1 text-(--accent) hover:underline text-[14px]">
             <IconBack className="w-3 h-3" /> Back to Projects
           </Link>
         </div>

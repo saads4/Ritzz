@@ -405,7 +405,7 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
           </Link>
         </div>
 
-        <div className="text-center text-[13px] font-medium text-(--text-secondary) truncate">
+        <div className="text-center text-[14px] font-medium text-(--text-secondary) truncate">
           {project?.name}
           {saving && <span className="text-(--text-tertiary) font-normal"> · Saving…</span>}
         </div>
@@ -414,7 +414,7 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
           <button
             onClick={runActive}
             disabled={!activeFile || !isRunnable(activeFile.name) || running}
-            className="flex items-center gap-1.5 bg-(--accent-run) hover:bg-(--accent-run-hover) disabled:bg-black/[.06] disabled:dark:bg-white/[.08] disabled:text-(--text-tertiary) text-white text-[12.5px] font-medium h-7 px-3 rounded-md transition-colors"
+            className="flex items-center gap-1.5 bg-(--accent-run) hover:bg-(--accent-run-hover) disabled:bg-black/[.06] disabled:dark:bg-white/[.08] disabled:text-(--text-tertiary) text-white text-[13.5px] font-medium h-7 px-3 rounded-md transition-colors"
           >
             <IconPlay className="w-3 h-3" />
             {running ? "Running…" : "Run"}
@@ -483,7 +483,7 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
           <span className="absolute inset-y-0 left-1/2 -translate-x-1/2 w-0.5 bg-transparent group-hover:bg-(--accent)/50 group-active:bg-(--accent)" />
         </div>
         <div style={{ width: consoleResize.width }} className="shrink-0 flex flex-col">
-          <div className="flex items-center h-8 border-b border-(--border-hairline) bg-(--surface-panel) shrink-0 text-[11px] font-semibold uppercase tracking-wide">
+          <div className="flex items-center h-8 border-b border-(--border-hairline) bg-(--surface-panel) shrink-0 text-[12px] font-semibold uppercase tracking-wide">
             <button
               onClick={() => setRightPanel("terminal")}
               className={`px-3 h-full ${rightPanel === "terminal" ? "text-(--text-primary) border-b-2 border-(--accent) -mb-px" : "text-(--text-tertiary)"}`}

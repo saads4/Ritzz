@@ -19,7 +19,7 @@ export default function Modal({ title, children, onClose }: ModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 backdrop-blur-[2px] p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-[3px] p-4"
       onClick={onClose}
     >
       <div
@@ -29,7 +29,7 @@ export default function Modal({ title, children, onClose }: ModalProps) {
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-sm bg-(--surface-sidebar) border border-(--border-hairline-strong) rounded-xl shadow-2xl p-5 animate-[modal-in_120ms_ease-out]"
       >
-        <h2 id="modal-title" className="text-[15px] font-semibold text-(--text-primary) mb-3">
+        <h2 id="modal-title" className="text-[16px] font-semibold text-(--text-primary) mb-3">
           {title}
         </h2>
         {children}

@@ -46,15 +46,13 @@ export default function FileTree({
 
   return (
     <div className="text-[13px] select-none h-full flex flex-col">
-      <div className="flex items-center justify-between px-3 h-8 shrink-0">
-        <span className="text-[11px] font-semibold text-(--text-tertiary) uppercase tracking-wide">
-          Files
-        </span>
+      <div className="flex items-center justify-between px-2.5 h-7 shrink-0">
+        <span className="lab-label">Files</span>
         <div className="flex gap-1 text-(--text-secondary)">
           <button
             title="New File"
             aria-label="New File"
-            className="p-1 rounded hover:bg-black/[.06] dark:hover:bg-white/[.08] hover:text-(--text-primary)"
+            className="p-1 rounded hover:bg-white/[.06] hover:text-(--accent)"
             onClick={() => handleCreate(null, "file")}
           >
             <IconPlus className="w-3.5 h-3.5" />
@@ -62,7 +60,7 @@ export default function FileTree({
           <button
             title="New Folder"
             aria-label="New Folder"
-            className="p-1 rounded hover:bg-black/[.06] dark:hover:bg-white/[.08] hover:text-(--text-primary)"
+            className="p-1 rounded hover:bg-white/[.06] hover:text-(--accent)"
             onClick={() => handleCreate(null, "folder")}
           >
             <IconFolderPlus className="w-3.5 h-3.5" />
@@ -156,7 +154,7 @@ function FileTreeItem({
         className={`group flex items-center gap-1.5 h-[26px] px-2 mx-1.5 rounded-md cursor-default ${
           isActive
             ? "bg-(--accent) text-white"
-            : "text-(--text-primary) hover:bg-black/[.05] dark:hover:bg-white/[.06]"
+            : "text-(--text-secondary) hover:bg-white/[.05] hover:text-(--text-primary)"
         }`}
         style={{ paddingLeft: `${depth * 14 + 8}px` }}
         onClick={() => (isFolder ? setExpanded((e) => !e) : onOpenFile(node))}
@@ -180,7 +178,7 @@ function FileTreeItem({
         {renaming ? (
           <input
             autoFocus
-            className="bg-white dark:bg-black/40 border border-(--border-hairline-strong) rounded px-1 text-(--text-primary) flex-1 min-w-0"
+            className="bg-(--surface-void) border border-(--border-hairline-strong) rounded-sm px-1 text-(--text-primary) flex-1 min-w-0"
             value={renameValue}
             onChange={(e) => setRenameValue(e.target.value)}
             onBlur={commitRename}
@@ -208,7 +206,7 @@ function FileTreeItem({
                   setExpanded(true);
                   onCreate(node.id, "file");
                 }}
-                className="p-0.5 rounded hover:bg-black/10"
+                className="p-0.5 rounded hover:bg-white/10 hover:text-(--accent)"
               >
                 <IconPlus className="w-3 h-3" />
               </button>
@@ -220,7 +218,7 @@ function FileTreeItem({
                   setExpanded(true);
                   onCreate(node.id, "folder");
                 }}
-                className="p-0.5 rounded hover:bg-black/10"
+                className="p-0.5 rounded hover:bg-white/10 hover:text-(--accent)"
               >
                 <IconFolderPlus className="w-3 h-3" />
               </button>
@@ -233,7 +231,7 @@ function FileTreeItem({
               e.stopPropagation();
               handleDelete();
             }}
-            className="p-0.5 rounded hover:bg-black/10 hover:text-(--accent-stop)"
+            className="p-0.5 rounded hover:bg-white/10 hover:text-(--accent-stop)"
           >
             <IconTrash className="w-3 h-3" />
           </button>

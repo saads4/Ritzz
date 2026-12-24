@@ -59,6 +59,37 @@ shared document the editors are bound to, not written behind their backs. This
 is what makes the agent feel part of the editor rather than a process that
 occasionally overwrites files. See [collaboration.md](collaboration.md).
 
+## The frontend shell
+
+`src/app/workspace/[id]/page.tsx` owns the IDE layout and holds the state the
+panels share: the open tabs, the active file, presence, and a snapshot of the
+agent's current run.
+
+```
+top bar      workspace switcher · branch · collaborators · RITZZ state ·
+             search · notifications · account
+activity     explorer · source control · search · knowledge graph ·
+rail         diagnostics · workspace settings     (one side panel at a time)
+centre       tabs · breadcrumbs · Monaco (CRDT-bound) · console/terminal
+             drawer · status bar
+right        RitzzPanel — console, timeline, tasks, signal monitor, diffs
+```
+
+Design tokens live in `src/app/globals.css` as CSS custom properties, so the
+panels inherit one palette rather than carrying their own colours. Components
+worth knowing:
+
+| Component | Role |
+| --- | --- |
+| `RitzzCore.tsx` | The emblem, and the six-state indicator derived from run events |
+| `SignalMonitor.tsx` | Per-channel tick view of the real event stream |
+| `KnowledgeGraph.tsx` | Zoom/pan/filter over the AST graph; double-click opens the file |
+| `DiagnosticsPanel.tsx` | Tests, verification, faults, working tree — session facts only |
+| `SearchPanel.tsx` | File-name filter, plus an opt-in content search |
+
+Nothing in these panels invents data: each reads the current session's events
+or a backend endpoint, and says so plainly when it has nothing to show.
+
 ## Request paths
 
 | Path | Transport | Carries |

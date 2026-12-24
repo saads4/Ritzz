@@ -19,14 +19,14 @@ interface TabsProps {
 export default function Tabs({ tabs, activeId, onSelect, onClose }: TabsProps) {
   if (tabs.length === 0) {
     return (
-      <div className="h-9 flex items-center px-3 text-xs text-(--text-tertiary) border-b border-(--border-hairline) bg-(--surface-panel) shrink-0">
+      <div className="lab-label h-8 flex items-center px-3 border-b border-(--border-hairline) bg-(--surface-panel) shrink-0">
         No file open
       </div>
     );
   }
 
   return (
-    <div className="h-9 flex items-stretch border-b border-(--border-hairline) overflow-x-auto bg-(--surface-panel) shrink-0">
+    <div className="h-8 flex items-stretch border-b border-(--border-hairline) overflow-x-auto bg-(--surface-void) shrink-0">
       {tabs.map((tab) => (
         <Tab
           key={tab.id}
@@ -58,14 +58,14 @@ function Tab({
       onClick={onSelect}
       role="tab"
       aria-selected={isActive}
-      className={`relative flex items-center gap-2 px-3 text-[13px] border-r border-(--border-hairline) cursor-default whitespace-nowrap ${
+      className={`relative flex items-center gap-2 px-3 text-[12.5px] border-r border-(--border-hairline) cursor-default whitespace-nowrap transition ${
         isActive
-          ? "bg-(--surface-editor) text-neutral-100"
-          : "text-(--text-secondary) hover:bg-black/[.03] dark:hover:bg-white/[.03]"
+          ? "bg-(--surface-editor) text-(--text-primary)"
+          : "text-(--text-tertiary) hover:bg-white/[.03] hover:text-(--text-secondary)"
       }`}
     >
       {isActive && <span className="absolute left-0 right-0 top-0 h-[2px] bg-(--accent)" />}
-      <span className="truncate max-w-[160px]">{tab.name}</span>
+      <span className="lab-mono truncate max-w-[160px]">{tab.name}</span>
 
       {/* Mac document-proxy convention: a dot for unsaved changes that becomes
           the close control on hover, instead of a permanent x + separate dot. */}
@@ -78,9 +78,7 @@ function Tab({
           e.stopPropagation();
           onClose();
         }}
-        className={`flex items-center justify-center w-4 h-4 rounded-full shrink-0 ${
-          isActive ? "hover:bg-white/15" : "hover:bg-black/10 dark:hover:bg-white/10"
-        }`}
+        className="flex items-center justify-center w-4 h-4 rounded-full shrink-0 hover:bg-white/10 hover:text-(--accent-stop)"
       >
         {tab.dirty && !hoveringClose ? (
           <IconDot className="w-2.5 h-2.5" />

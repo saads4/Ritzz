@@ -47,7 +47,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={t.id}
             role="status"
-            className={`pointer-events-auto flex items-center gap-2 bg-(--surface-sidebar) border ${variantStyles[t.variant]} rounded-lg px-3.5 py-2.5 text-[13px] shadow-lg max-w-sm`}
+            className={`pointer-events-auto flex items-center gap-2 bg-(--surface-sidebar) border ${variantStyles[t.variant]} rounded-lg px-3.5 py-2.5 text-[14px] shadow-lg max-w-sm`}
           >
             <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${variantDot[t.variant]}`} />
             {t.message}

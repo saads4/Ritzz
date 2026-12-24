@@ -13,7 +13,7 @@ export default function StatusBar({ filename, cursor }: StatusBarProps) {
   const lang = filename ? (getLangConfig(filename)?.label ?? displayLanguage(filename)) : null;
 
   return (
-    <div className="h-6 flex items-center justify-between px-3 border-t border-(--border-hairline) bg-(--surface-toolbar) text-(--text-tertiary) text-[11px] shrink-0 select-none">
+    <div className="h-6 flex items-center justify-between px-3 border-t border-(--border-hairline) bg-(--surface-toolbar) text-(--text-tertiary) text-[12px] shrink-0 select-none">
       <span>{lang ?? (filename ? "Plain Text" : "")}</span>
       {filename && cursor && (
         <span>

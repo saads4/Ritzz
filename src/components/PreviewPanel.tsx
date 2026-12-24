@@ -42,7 +42,7 @@ export default function PreviewPanel({ manifest, entryPath }: PreviewPanelProps)
 
   return (
     <div className="h-full flex flex-col bg-(--surface-panel)">
-      <div className="flex items-center gap-1 px-3 h-8 border-b border-(--border-hairline) bg-(--surface-panel) text-(--text-tertiary) text-[11px] shrink-0">
+      <div className="flex items-center gap-1 px-3 h-8 border-b border-(--border-hairline) bg-(--surface-panel) text-(--text-tertiary) text-[12px] shrink-0">
         <span className="truncate flex-1">/{entryPath}</span>
         <div className="flex items-center gap-0.5 mr-1">
           {(Object.keys(DEVICES) as DeviceKey[]).map((key) => {
@@ -94,7 +94,7 @@ export default function PreviewPanel({ manifest, entryPath }: PreviewPanelProps)
 
 function Message({ children }: { children: React.ReactNode }) {
   return (
-    <div className="h-full flex items-center justify-center bg-(--surface-editor) text-(--text-tertiary) text-[13px] text-center px-6">
+    <div className="h-full flex items-center justify-center bg-(--surface-editor) text-(--text-tertiary) text-[14px] text-center px-6">
       {children}
     </div>
   );

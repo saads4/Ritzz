@@ -157,6 +157,16 @@ export interface Approval {
   created_at: string;
 }
 
+/** One file change RITZZ has already applied, from the harness's own log. */
+export interface AgentPatch {
+  change_id?: string;
+  session_id?: string;
+  path?: string;
+  status?: string;
+  rollback_of?: string | null;
+  created_at?: string;
+}
+
 export interface CommitSummary {
   id: string;
   branch: string;
@@ -311,6 +321,10 @@ export const api = {
   knowledgeGraph: (id: string) =>
     request<{ nodes: unknown[]; edges: unknown[] }>(
       `/api/workspaces/${id}/agent/insight/graph`,
+    ),
+  agentPatches: (id: string, limit = 30) =>
+    request<AgentPatch[]>(
+      `/api/workspaces/${id}/agent/insight/patches?limit=${limit}`,
     ),
 
   vcsStatus: (id: string) => request<VcsStatus>(`/api/workspaces/${id}/vcs/status`),

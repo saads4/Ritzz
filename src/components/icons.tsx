@@ -151,3 +151,125 @@ export function IconLaptop({ className = "" }: IconProps) {
     </svg>
   );
 }
+
+/* ---- lab navigation ----------------------------------------------------
+   One stroke weight, one 16-unit grid, so the activity rail reads as a set of
+   instrument glyphs rather than a pile of borrowed icons. */
+
+function Glyph({ className, children }: IconProps & { children: React.ReactNode }) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      className={`${base} ${className}`}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.3"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {children}
+    </svg>
+  );
+}
+
+export function IconFiles({ className = "" }: IconProps) {
+  return (
+    <Glyph className={className}>
+      <path d="M2.5 3.5h4l1.2 1.6h5.8v7.4H2.5z" />
+      <path d="M2.5 7.6h11" strokeOpacity="0.5" />
+    </Glyph>
+  );
+}
+
+export function IconBranch({ className = "" }: IconProps) {
+  return (
+    <Glyph className={className}>
+      <circle cx="4.5" cy="3.6" r="1.6" />
+      <circle cx="4.5" cy="12.4" r="1.6" />
+      <circle cx="11.5" cy="6.2" r="1.6" />
+      <path d="M4.5 5.2v5.6" />
+      <path d="M10 7.4c-1.4 1.6-3.2 1.8-5.5 2" />
+    </Glyph>
+  );
+}
+
+export function IconSearch({ className = "" }: IconProps) {
+  return (
+    <Glyph className={className}>
+      <circle cx="7" cy="7" r="4.2" />
+      <path d="M10.2 10.2 13.5 13.5" />
+    </Glyph>
+  );
+}
+
+export function IconGraph({ className = "" }: IconProps) {
+  return (
+    <Glyph className={className}>
+      <circle cx="8" cy="3.4" r="1.7" />
+      <circle cx="3.4" cy="12" r="1.7" />
+      <circle cx="12.6" cy="12" r="1.7" />
+      <path d="M6.8 4.9 4.3 10.4M9.2 4.9l2.5 5.5M5.1 12h5.8" strokeOpacity="0.65" />
+    </Glyph>
+  );
+}
+
+export function IconDiagnostics({ className = "" }: IconProps) {
+  return (
+    <Glyph className={className}>
+      <path d="M1.8 8.5h3L6.6 4l2.6 8 1.6-3.5h3.4" />
+    </Glyph>
+  );
+}
+
+export function IconTerminal({ className = "" }: IconProps) {
+  return (
+    <Glyph className={className}>
+      <rect x="1.8" y="2.8" width="12.4" height="10.4" rx="1.6" />
+      <path d="M4.6 6.4 6.8 8.3 4.6 10.2M8.6 10.4h3" />
+    </Glyph>
+  );
+}
+
+export function IconGear({ className = "" }: IconProps) {
+  return (
+    <Glyph className={className}>
+      <circle cx="8" cy="8" r="2.3" />
+      <path d="M8 1.6v1.8M8 12.6v1.8M14.4 8h-1.8M3.4 8H1.6M12.5 3.5l-1.3 1.3M4.8 11.2l-1.3 1.3M12.5 12.5l-1.3-1.3M4.8 4.8 3.5 3.5" />
+    </Glyph>
+  );
+}
+
+export function IconBell({ className = "" }: IconProps) {
+  return (
+    <Glyph className={className}>
+      <path d="M4 11.2V7.4a4 4 0 1 1 8 0v3.8l1 1.4H3z" />
+      <path d="M6.6 14h2.8" />
+    </Glyph>
+  );
+}
+
+export function IconUser({ className = "" }: IconProps) {
+  return (
+    <Glyph className={className}>
+      <circle cx="8" cy="5.6" r="2.6" />
+      <path d="M3 13.4c0-2.4 2.2-3.8 5-3.8s5 1.4 5 3.8" />
+    </Glyph>
+  );
+}
+
+export function IconPanelRight({ className = "" }: IconProps) {
+  return (
+    <Glyph className={className}>
+      <rect x="1.8" y="2.8" width="12.4" height="10.4" rx="1.6" />
+      <path d="M9.8 2.8v10.4" />
+    </Glyph>
+  );
+}
+
+export function IconStop({ className = "" }: IconProps) {
+  return (
+    <Glyph className={className}>
+      <rect x="4.2" y="4.2" width="7.6" height="7.6" rx="1.2" fill="currentColor" />
+    </Glyph>
+  );
+}

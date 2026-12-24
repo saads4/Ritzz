@@ -82,26 +82,26 @@ export function DialogProvider({ children }: { children: ReactNode }) {
             }}
           >
             {state.opts.label && (
-              <label className="block text-[12px] text-(--text-secondary) mb-1.5">{state.opts.label}</label>
+              <label className="block text-[13px] text-(--text-secondary) mb-1.5">{state.opts.label}</label>
             )}
             <input
               ref={inputRef}
               value={value}
               onChange={(e) => setValue(e.target.value)}
               placeholder={state.opts.placeholder}
-              className="w-full bg-white dark:bg-white/[.06] border border-(--border-hairline-strong) rounded-md px-3 h-9 text-[13px] outline-none focus-visible:border-(--accent) text-(--text-primary)"
+              className="w-full bg-(--surface-void) border border-(--border-hairline-strong) rounded-sm px-3 h-9 text-[14px] outline-none focus-visible:border-(--accent) text-(--text-primary)"
             />
             <div className="flex justify-end gap-2 mt-4">
               <button
                 type="button"
                 onClick={() => closePrompt(null)}
-                className="h-8 px-3.5 rounded-md text-[13px] text-(--text-primary) hover:bg-black/5 dark:hover:bg-white/10"
+                className="h-8 px-3.5 rounded-sm text-[14px] text-(--text-secondary) hover:bg-white/10 hover:text-(--text-primary)"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="h-8 px-3.5 rounded-md text-[13px] font-medium bg-(--accent) text-white hover:brightness-110"
+                className="h-8 px-3.5 rounded-md text-[14px] font-medium bg-(--accent) text-white hover:brightness-110"
               >
                 {state.opts.confirmLabel ?? "Create"}
               </button>
@@ -113,18 +113,18 @@ export function DialogProvider({ children }: { children: ReactNode }) {
       {state?.kind === "confirm" && (
         <Modal title={state.opts.title} onClose={() => closeConfirm(false)}>
           {state.opts.message && (
-            <p className="text-[13px] text-(--text-secondary) leading-relaxed mb-4">{state.opts.message}</p>
+            <p className="text-[14px] text-(--text-secondary) leading-relaxed mb-4">{state.opts.message}</p>
           )}
           <div className="flex justify-end gap-2">
             <button
               onClick={() => closeConfirm(false)}
-              className="h-8 px-3.5 rounded-md text-[13px] text-(--text-primary) hover:bg-black/5 dark:hover:bg-white/10"
+              className="h-8 px-3.5 rounded-sm text-[14px] text-(--text-secondary) hover:bg-white/10 hover:text-(--text-primary)"
             >
               Cancel
             </button>
             <button
               onClick={() => closeConfirm(true)}
-              className={`h-8 px-3.5 rounded-md text-[13px] font-medium text-white hover:brightness-110 ${
+              className={`h-8 px-3.5 rounded-md text-[14px] font-medium text-white hover:brightness-110 ${
                 state.opts.destructive ? "bg-(--accent-stop)" : "bg-(--accent)"
               }`}
             >

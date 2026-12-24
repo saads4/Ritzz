@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, type User, type Workspace } from "@/lib/ritzz";
 import { IconFolder, IconTrash } from "@/components/icons";
+import RitzzCore from "@/components/RitzzCore";
 import { useToast } from "@/components/ToastProvider";
 import { useDialog } from "@/components/DialogProvider";
 import { isFileSystemAccessSupported } from "@/lib/localFs";
@@ -124,22 +125,26 @@ export default function Home() {
   };
 
   return (
-    <div className="flex min-h-screen flex-1 flex-col items-center bg-(--surface-panel) px-6 py-20 text-(--text-primary)">
+    <div className="lab-grid flex min-h-screen flex-1 flex-col items-center bg-(--surface-panel) px-6 py-16 text-(--text-primary)">
       <div className="w-full max-w-xl">
         <div className="mb-8 flex items-start justify-between gap-4">
-          <div>
-            <h1 className="mb-1 text-[28px] font-semibold tracking-tight">RITZZ</h1>
-            <p className="text-[13px] text-(--text-secondary)">
-              Your collaborative AI coding environment — edit together, and build
-              with RITZZ.
-            </p>
+          <div className="flex items-center gap-3.5">
+            <RitzzCore size={52} state="idle" detailed />
+            <div>
+              <h1 className="text-[23px] font-semibold tracking-[0.26em]">RITZZ</h1>
+              <p className="lab-label mt-1">Personal engineering intelligence lab</p>
+              <p className="mt-2 max-w-sm text-[13.5px] leading-relaxed text-(--text-secondary)">
+                Open a workspace and build alongside an assistant that reads the
+                whole project, proposes changes as diffs, and verifies its work.
+              </p>
+            </div>
           </div>
           {user && (
             <div className="shrink-0 text-right">
-              <div className="text-[12px] text-(--text-secondary)">{user.name}</div>
+              <div className="text-[13px] text-(--text-secondary)">{user.name}</div>
               <button
                 onClick={signOut}
-                className="text-[11px] text-(--text-tertiary) hover:text-(--accent)"
+                className="text-[12px] text-(--text-tertiary) hover:text-(--accent)"
               >
                 Sign out
               </button>
@@ -148,14 +153,14 @@ export default function Home() {
         </div>
 
         {error && (
-          <div className="mb-6 rounded-lg border border-(--accent-stop)/30 bg-(--accent-stop)/10 px-3.5 py-3 text-[13px] leading-relaxed text-(--accent-stop)">
+          <div className="mb-6 rounded-lg border border-(--accent-stop)/30 bg-(--accent-stop)/10 px-3.5 py-3 text-[14px] leading-relaxed text-(--accent-stop)">
             {error}
           </div>
         )}
 
         <div className="mb-10 flex gap-2">
           <input
-            className="h-9 flex-1 rounded-md border border-(--border-hairline-strong) bg-white px-3 text-[13px] outline-none placeholder:text-(--text-tertiary) focus-visible:border-(--accent) disabled:opacity-60 dark:bg-white/[.06]"
+            className="h-9 flex-1 rounded-sm border border-(--border-hairline-strong) bg-(--surface-void) px-3 text-[14px] outline-none placeholder:text-(--text-tertiary) focus-visible:border-(--accent) disabled:opacity-60"
             placeholder="New workspace name"
             value={newName}
             disabled={creating}
@@ -165,7 +170,7 @@ export default function Home() {
           <button
             onClick={createWorkspace}
             disabled={creating}
-            className="h-9 min-w-[76px] rounded-md bg-(--accent) px-4 text-[13px] font-medium text-white transition hover:brightness-110 disabled:opacity-60"
+            className="h-9 min-w-[88px] rounded-sm border border-(--accent)/60 bg-(--accent-tint) px-4 text-[13px] font-semibold tracking-[0.1em] text-(--accent) transition hover:bg-(--accent)/25 disabled:opacity-50"
           >
             {creating ? "Creating…" : "Create"}
           </button>
@@ -174,14 +179,14 @@ export default function Home() {
         <button
           onClick={openLocalFolder}
           title={localFsSupported ? undefined : "Needs Chrome or Edge"}
-          className="mb-10 flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-dashed border-(--border-hairline-strong) text-[13px] font-medium text-(--text-secondary) transition-colors hover:border-(--accent) hover:text-(--accent)"
+          className="mb-10 flex h-11 w-full items-center justify-center gap-2 rounded-sm border border-dashed border-(--border-hairline-strong) text-[13.5px] font-medium text-(--text-secondary) transition-colors hover:border-(--accent) hover:text-(--accent)"
         >
           <IconFolder className="h-4 w-4" />
           Open a Local Folder
         </button>
 
-        <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-wide text-(--text-tertiary)">
-          Your Workspaces
+        <h2 className="lab-label mb-3 border-b border-(--border-hairline) pb-1.5">
+          Your workspaces
         </h2>
 
         {loading && (
@@ -189,14 +194,14 @@ export default function Home() {
             {[0, 1, 2].map((index) => (
               <div
                 key={index}
-                className="h-[52px] animate-pulse rounded-lg bg-black/[.04] dark:bg-white/[.05]"
+                className="h-[52px] animate-pulse rounded-sm bg-white/[.04]"
               />
             ))}
           </div>
         )}
 
         {!loading && workspaces.length === 0 && !error && (
-          <div className="rounded-lg border border-dashed border-(--border-hairline-strong) px-4 py-8 text-center text-[13px] text-(--text-tertiary)">
+          <div className="rounded-sm border border-dashed border-(--border-hairline-strong) px-4 py-8 text-center text-[13.5px] text-(--text-tertiary)">
             No workspaces yet — create one above to get started.
           </div>
         )}
@@ -205,7 +210,7 @@ export default function Home() {
           {workspaces.map((workspace) => (
             <div
               key={workspace.id}
-              className="group flex items-center gap-3 rounded-lg border border-(--border-hairline) bg-white px-3.5 py-2.5 text-[13px] transition-colors hover:bg-black/[.03] dark:bg-white/[.04] dark:hover:bg-white/[.07]"
+              className="group flex items-center gap-3 rounded-sm border border-(--border-hairline) bg-(--surface-sidebar) px-3.5 py-2.5 text-[13.5px] transition-colors hover:border-(--accent)/40 hover:bg-(--surface-raised)"
             >
               <button
                 onClick={() => router.push(`/workspace/${workspace.id}`)}
@@ -216,7 +221,7 @@ export default function Home() {
                 </span>
                 <span className="min-w-0 flex-1">
                   <div className="truncate font-medium">{workspace.name}</div>
-                  <div className="mt-0.5 text-[11px] text-(--text-tertiary)">
+                  <div className="lab-mono mt-0.5 text-[11.5px] text-(--text-tertiary)">
                     {workspace.role} · {workspace.member_count} member
                     {workspace.member_count === 1 ? "" : "s"} ·{" "}
                     {new Date(workspace.updated_at).toLocaleString()}

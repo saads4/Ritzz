@@ -15,9 +15,25 @@ import Tabs, { type OpenTab } from "@/components/Tabs";
 import CollabEditor, { type CursorPosition } from "@/components/CollabEditor";
 import OutputPanel, { type RunResult } from "@/components/OutputPanel";
 import TerminalPanel from "@/components/TerminalPanel";
-import RitzzPanel from "@/components/RitzzPanel";
+import RitzzPanel, { type AgentSnapshot } from "@/components/RitzzPanel";
 import GitPanel from "@/components/GitPanel";
-import { IconBack, IconPlay } from "@/components/icons";
+import KnowledgeGraph from "@/components/KnowledgeGraph";
+import DiagnosticsPanel from "@/components/DiagnosticsPanel";
+import SearchPanel from "@/components/SearchPanel";
+import RitzzCore, { CORE_STATES } from "@/components/RitzzCore";
+import {
+  IconBell,
+  IconBranch,
+  IconDiagnostics,
+  IconFiles,
+  IconGear,
+  IconGraph,
+  IconPanelRight,
+  IconPlay,
+  IconSearch,
+  IconTerminal,
+  IconUser,
+} from "@/components/icons";
 import { useToast } from "@/components/ToastProvider";
 import { useDialog } from "@/components/DialogProvider";
 import { useResizableHeight, useResizableWidth } from "@/lib/useResizableWidth";
@@ -31,15 +47,17 @@ import {
   type Workspace,
 } from "@/lib/ritzz";
 
-function TrafficLights() {
-  return (
-    <div className="flex items-center gap-2" aria-hidden="true">
-      <span className="h-3 w-3 rounded-full bg-[#ff5f57]" />
-      <span className="h-3 w-3 rounded-full bg-[#febc2e]" />
-      <span className="h-3 w-3 rounded-full bg-[#28c840]" />
-    </div>
-  );
-}
+/** The left rail: one view at a time, like a workbench's tool rack. */
+const RAIL = [
+  { id: "files", label: "Explorer", Icon: IconFiles },
+  { id: "git", label: "Source control", Icon: IconBranch },
+  { id: "search", label: "Search", Icon: IconSearch },
+  { id: "graph", label: "Knowledge graph", Icon: IconGraph },
+  { id: "diagnostics", label: "Diagnostics", Icon: IconDiagnostics },
+  { id: "settings", label: "Workspace", Icon: IconGear },
+] as const;
+
+type RailId = (typeof RAIL)[number]["id"];
 
 const parentOf = (path: string) => {
   const index = path.lastIndexOf("/");
@@ -68,9 +86,28 @@ export default function WorkspacePage({ params }: { params: Promise<{ id: string
   const [runResult, setRunResult] = useState<RunResult | null>(null);
   const [stdin, setStdin] = useState("");
   const [drawer, setDrawer] = useState<"console" | "terminal" | null>("console");
-  const [sidebar, setSidebar] = useState<"files" | "git">("files");
+  const [sidebar, setSidebar] = useState<RailId>("files");
   const [ritzzOpen, setRitzzOpen] = useState(true);
   const [treeRevision, setTreeRevision] = useState(0);
+
+  // Where to scroll when a graph node or search hit is opened.
+  const [revealLine, setRevealLine] = useState<number | null>(null);
+
+  // What RITZZ is doing, lifted out of the panel so the toolbar, the graph and
+  // the diagnostics view can all read the same real run state.
+  const [agent, setAgent] = useState<AgentSnapshot>({
+    events: [],
+    tasks: [],
+    running: false,
+    state: "idle",
+    changedFiles: [],
+  });
+
+  // Room activity, kept for the notifications tray. These are real socket
+  // messages; nothing is added that the server did not send.
+  const [notices, setNotices] = useState<{ at: number; text: string }[]>([]);
+  const [tray, setTray] = useState<"none" | "notices" | "account" | "switcher">("none");
+  const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
 
   const sidebarResize = useResizableWidth("ritzz.sidebarWidth", 240, 170, 460, "right");
   const panelResize = useResizableWidth("ritzz.panelWidth", 400, 300, 720, "left");
@@ -132,6 +169,22 @@ export default function WorkspacePage({ params }: { params: Promise<{ id: string
     (message: WorkspaceMessage) => {
       if (message.type === "tree.changed") {
         void loadTree().catch(() => undefined);
+        const payload = message as unknown as {
+          path?: string;
+          action?: string;
+          by?: string;
+        };
+        if (payload.path) {
+          setNotices((previous) =>
+            [
+              {
+                at: Date.now(),
+                text: `${payload.by ?? "Someone"} ${payload.action ?? "changed"} ${payload.path}`,
+              },
+              ...previous,
+            ].slice(0, 20),
+          );
+        }
       } else if (message.type === "vcs.changed") {
         setTreeRevision((value) => value + 1);
       } else if (message.type === "workspace.deleted") {
@@ -163,6 +216,18 @@ export default function WorkspacePage({ params }: { params: Promise<{ id: string
     );
     setActivePath(entry.id);
   }, []);
+
+  /** Open a file by path, optionally scrolling to a line. */
+  const openPath = useCallback(
+    (path: string, line?: number) => {
+      setOpenPaths((previous) =>
+        previous.includes(path) ? previous : [...previous, path],
+      );
+      setActivePath(path);
+      setRevealLine(line ?? null);
+    },
+    [],
+  );
 
   const closeTab = (path: string) => {
     setOpenPaths((previous) => {
@@ -323,62 +388,255 @@ export default function WorkspacePage({ params }: { params: Promise<{ id: string
     [peers, activePath],
   );
 
+  // A brief, honest startup sequence: these lines describe what is actually
+  // being awaited, and it ends the moment the workspace is open.
   if (loading) {
     return (
-      <div className="flex min-h-screen flex-1 items-center justify-center bg-(--surface-panel) text-[13px] text-(--text-secondary)">
-        Opening the workspace…
+      <div className="lab-grid flex min-h-screen flex-1 flex-col items-center justify-center gap-4 bg-(--surface-panel)">
+        <RitzzCore size={72} state="thinking" detailed />
+        <div className="flex flex-col items-center gap-1">
+          <span className="text-[14px] font-semibold tracking-[0.3em] text-(--text-primary)">
+            RITZZ
+          </span>
+          <span className="lab-mono text-[11px] tracking-wide text-(--accent)">
+            BRINGING THE WORKSPACE ONLINE
+          </span>
+        </div>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="flex min-h-screen flex-1 flex-col items-center justify-center gap-3 bg-(--surface-panel) px-6 text-center">
-        <p className="text-[13px] text-(--accent-stop)">{error}</p>
-        <Link href="/" className="text-[12px] text-(--accent) hover:underline">
+      <div className="lab-grid flex min-h-screen flex-1 flex-col items-center justify-center gap-3 bg-(--surface-panel) px-6 text-center">
+        <RitzzCore size={44} state="error" detailed />
+        <p className="text-[14px] text-(--accent-stop)">{error}</p>
+        <Link href="/" className="text-[13px] text-(--accent) hover:underline">
           Back to your workspaces
         </Link>
       </div>
     );
   }
 
-  return (
-    <div className="flex h-screen flex-col overflow-hidden bg-(--surface-panel)">
-      <header className="flex h-10 shrink-0 items-center gap-3 border-b border-(--border-hairline) bg-(--surface-toolbar) px-3">
-        <TrafficLights />
-        <Link
-          href="/"
-          title="Back to your workspaces"
-          className="ml-1 rounded p-1 text-(--text-secondary) hover:bg-black/[.06] hover:text-(--text-primary) dark:hover:bg-white/[.08]"
-        >
-          <IconBack className="h-3.5 w-3.5" />
-        </Link>
-        <span className="truncate text-[13px] font-medium">{workspace?.name}</span>
-        <span className="rounded border border-(--border-hairline) px-1.5 py-0.5 text-[10.5px] text-(--text-tertiary)">
-          {workspace?.default_branch}
-        </span>
-        <span className="text-[11px] text-(--text-tertiary)">{effectiveRole}</span>
+  const coreMeta = CORE_STATES[agent.state];
+  const breadcrumbs = activePath ? activePath.split("/") : [];
 
-        <div className="ml-2 flex items-center -space-x-1.5">
-          {socket.members.slice(0, 6).map((item) => (
-            <span
-              key={item.connection_id}
-              title={`${item.user.name}${item.path ? ` — ${item.path}` : ""}`}
-              className="flex h-5 w-5 items-center justify-center rounded-full border border-(--surface-toolbar) text-[9px] font-semibold text-white"
-              style={{ background: item.user.avatar_color || "#0a84ff" }}
-            >
-              {item.user.name.slice(0, 1).toUpperCase()}
+  return (
+    <div
+      className="flex h-screen flex-col overflow-hidden bg-(--surface-panel)"
+      onClick={() => tray !== "none" && setTray("none")}
+    >
+      {/* ---- top navigation: identity, project, room, account ---------- */}
+      <header className="lab-edge-top relative z-30 flex h-11 shrink-0 items-center gap-2 border-b border-(--border-hairline) bg-(--surface-toolbar) px-2.5">
+        <Link href="/" title="Your workspaces" className="flex items-center gap-2">
+          <RitzzCore size={22} state={agent.state} />
+          <span className="hidden flex-col leading-none sm:flex">
+            <span className="text-[13px] font-semibold tracking-[0.22em] text-(--text-primary)">
+              RITZZ
             </span>
-          ))}
-          {!socket.connected && (
-            <span className="ml-2 text-[10.5px] text-(--accent-stop)">reconnecting…</span>
+            <span className="lab-label mt-[3px] text-[9.5px]">Engineering lab</span>
+          </span>
+        </Link>
+
+        <span className="mx-1 h-5 w-px shrink-0 bg-(--border-hairline)" aria-hidden="true" />
+
+        {/* Workspace switcher */}
+        <div className="relative min-w-0">
+          <button
+            onClick={(event) => {
+              event.stopPropagation();
+              setTray(tray === "switcher" ? "none" : "switcher");
+              if (workspaces.length === 0) {
+                void api.workspaces().then(setWorkspaces).catch(() => undefined);
+              }
+            }}
+            className="flex min-w-0 items-center gap-1.5 rounded-sm border border-transparent px-1.5 py-1 transition hover:border-(--border-hairline) hover:bg-white/[.04]"
+          >
+            <span className="truncate text-[13.5px] font-medium text-(--text-primary)">
+              {workspace?.name}
+            </span>
+            <span className="text-[10px] text-(--text-tertiary)">▾</span>
+          </button>
+          {tray === "switcher" && (
+            <div
+              onClick={(event) => event.stopPropagation()}
+              className="ritzz-rise absolute left-0 top-full mt-1 max-h-80 w-64 overflow-y-auto rounded-sm border border-(--border-hairline-strong) bg-(--surface-raised) py-1 shadow-2xl shadow-black/60"
+            >
+              <p className="lab-label px-2.5 py-1">Workspaces</p>
+              {workspaces.length === 0 && (
+                <p className="px-2.5 py-1.5 text-[12px] text-(--text-tertiary)">Loading…</p>
+              )}
+              {workspaces.map((item) => (
+                <Link
+                  key={item.id}
+                  href={`/workspace/${item.id}`}
+                  className={`block truncate px-2.5 py-1.5 text-[12.5px] transition hover:bg-(--accent-tint) hover:text-(--accent) ${
+                    item.id === workspaceId
+                      ? "text-(--accent)"
+                      : "text-(--text-secondary)"
+                  }`}
+                >
+                  {item.name}
+                  <span className="lab-mono ml-1.5 text-[10px] text-(--text-tertiary)">
+                    {item.role}
+                  </span>
+                </Link>
+              ))}
+              <Link
+                href="/"
+                className="mt-1 block border-t border-(--border-hairline) px-2.5 py-1.5 text-[12px] text-(--text-tertiary) hover:text-(--accent)"
+              >
+                All workspaces…
+              </Link>
+            </div>
           )}
         </div>
 
-        <div className="ml-auto flex items-center gap-2">
+        <span className="lab-mono flex shrink-0 items-center gap-1 rounded-sm border border-(--border-hairline) px-1.5 py-0.5 text-[10.5px] text-(--text-secondary)">
+          <IconBranch className="h-2.5 w-2.5 text-(--accent)" />
+          {workspace?.default_branch}
+        </span>
+        <span className="lab-label hidden shrink-0 md:block">{effectiveRole}</span>
+
+        {/* Collaborators in the room */}
+        <div className="ml-2 flex shrink-0 items-center">
+          <div className="flex items-center -space-x-1.5">
+            {socket.members.slice(0, 6).map((item) => (
+              <span
+                key={item.connection_id}
+                title={`${item.user.name}${item.path ? ` — ${item.path}` : ""}`}
+                className="flex h-5 w-5 items-center justify-center rounded-full border border-(--surface-toolbar) text-[10px] font-semibold text-(--surface-void)"
+                style={{ background: item.user.avatar_color || "var(--accent)" }}
+              >
+                {item.user.name.slice(0, 1).toUpperCase()}
+              </span>
+            ))}
+          </div>
+          {!socket.connected && (
+            <span className="lab-mono ml-2 text-[10.5px] text-(--accent-amber)">
+              RECONNECTING…
+            </span>
+          )}
+        </div>
+
+        <div className="ml-auto flex shrink-0 items-center gap-1.5">
+          {/* RITZZ state, read from the same snapshot the panel publishes. */}
+          <span
+            className="hidden items-center gap-1.5 rounded-sm border px-1.5 py-1 lg:flex"
+            style={{ borderColor: `color-mix(in srgb, ${coreMeta.colour} 45%, transparent)` }}
+            title={coreMeta.description}
+          >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${agent.running ? "ritzz-breathe" : ""}`}
+              style={{ background: coreMeta.colour }}
+            />
+            <span className="lab-mono text-[10.5px]" style={{ color: coreMeta.colour }}>
+              {coreMeta.label.toUpperCase()}
+            </span>
+          </span>
+
+          <button
+            onClick={() => setSidebar("search")}
+            title="Search the workspace"
+            aria-label="Search the workspace"
+            className="rounded-sm p-1.5 text-(--text-secondary) transition hover:bg-white/[.06] hover:text-(--accent)"
+          >
+            <IconSearch className="h-3.5 w-3.5" />
+          </button>
+
+          {/* Notifications: real room activity only. */}
+          <div className="relative">
+            <button
+              onClick={(event) => {
+                event.stopPropagation();
+                setTray(tray === "notices" ? "none" : "notices");
+              }}
+              title="Workspace activity"
+              aria-label="Workspace activity"
+              className="relative rounded-sm p-1.5 text-(--text-secondary) transition hover:bg-white/[.06] hover:text-(--accent)"
+            >
+              <IconBell className="h-3.5 w-3.5" />
+              {notices.length > 0 && (
+                <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-(--accent-amber)" />
+              )}
+            </button>
+            {tray === "notices" && (
+              <div
+                onClick={(event) => event.stopPropagation()}
+                className="ritzz-rise absolute right-0 top-full mt-1 max-h-80 w-72 overflow-y-auto rounded-sm border border-(--border-hairline-strong) bg-(--surface-raised) py-1 shadow-2xl shadow-black/60"
+              >
+                <p className="lab-label px-2.5 py-1">Workspace activity</p>
+                {notices.length === 0 ? (
+                  <p className="px-2.5 py-2 text-[12px] text-(--text-tertiary)">
+                    Nothing yet. File changes by RITZZ and your collaborators
+                    appear here.
+                  </p>
+                ) : (
+                  notices.map((notice) => (
+                    <p
+                      key={notice.at}
+                      className="truncate px-2.5 py-1 text-[12px] text-(--text-secondary)"
+                    >
+                      <span className="lab-mono mr-1.5 text-[10px] text-(--text-tertiary)">
+                        {new Date(notice.at).toLocaleTimeString([], { hour12: false })}
+                      </span>
+                      {notice.text}
+                    </p>
+                  ))
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Account */}
+          <div className="relative">
+            <button
+              onClick={(event) => {
+                event.stopPropagation();
+                setTray(tray === "account" ? "none" : "account");
+              }}
+              title={user?.name}
+              aria-label="Account and settings"
+              className="rounded-sm p-1.5 text-(--text-secondary) transition hover:bg-white/[.06] hover:text-(--accent)"
+            >
+              <IconUser className="h-3.5 w-3.5" />
+            </button>
+            {tray === "account" && (
+              <div
+                onClick={(event) => event.stopPropagation()}
+                className="ritzz-rise absolute right-0 top-full mt-1 w-56 rounded-sm border border-(--border-hairline-strong) bg-(--surface-raised) py-1 shadow-2xl shadow-black/60"
+              >
+                <p className="truncate px-2.5 py-1 text-[12.5px] text-(--text-primary)">
+                  {user?.name}
+                </p>
+                <p className="lab-mono truncate px-2.5 pb-1.5 text-[10.5px] text-(--text-tertiary)">
+                  {user?.email}
+                </p>
+                <button
+                  onClick={() => {
+                    setTray("none");
+                    setSidebar("settings");
+                  }}
+                  className="block w-full border-t border-(--border-hairline) px-2.5 py-1.5 text-left text-[12px] text-(--text-secondary) hover:text-(--accent)"
+                >
+                  Workspace settings
+                </button>
+                <button
+                  onClick={async () => {
+                    await api.logout().catch(() => undefined);
+                    router.replace("/login");
+                  }}
+                  className="block w-full px-2.5 py-1.5 text-left text-[12px] text-(--text-secondary) hover:text-(--accent-stop)"
+                >
+                  Sign out
+                </button>
+              </div>
+            )}
+          </div>
+
           <button
             onClick={invite}
-            className="rounded-md border border-(--border-hairline-strong) px-2.5 py-1 text-[12px] text-(--text-secondary) hover:text-(--text-primary)"
+            className="rounded-sm border border-(--border-hairline-strong) px-2 py-1 text-[12px] text-(--text-secondary) transition hover:border-(--accent) hover:text-(--accent)"
           >
             Invite
           </button>
@@ -390,16 +648,18 @@ export default function WorkspacePage({ params }: { params: Promise<{ id: string
                 ? "Run this file in the sandbox"
                 : "Open a runnable file to use Run"
             }
-            className="flex items-center gap-1.5 rounded-md bg-(--accent-run) px-2.5 py-1 text-[12px] font-medium text-white transition hover:bg-(--accent-run-hover) disabled:opacity-50"
+            className="flex items-center gap-1.5 rounded-sm border border-(--accent-run)/60 bg-(--accent-mint-tint) px-2 py-1 text-[12px] font-semibold tracking-wide text-(--accent-run) transition hover:bg-(--accent-run)/25 disabled:opacity-40"
           >
             <IconPlay className="h-3 w-3" />
-            {running ? "Running…" : "Run"}
+            {running ? "RUNNING…" : "RUN"}
           </button>
           {!ritzzOpen && (
             <button
               onClick={() => setRitzzOpen(true)}
-              className="rounded-md bg-(--accent) px-2.5 py-1 text-[12px] font-medium text-white hover:brightness-110"
+              title="Show the RITZZ panel"
+              className="flex items-center gap-1.5 rounded-sm border border-(--accent)/60 bg-(--accent-tint) px-2 py-1 text-[12px] font-semibold tracking-wide text-(--accent) transition hover:bg-(--accent)/25"
             >
+              <IconPanelRight className="h-3 w-3" />
               RITZZ
             </button>
           )}
@@ -407,27 +667,62 @@ export default function WorkspacePage({ params }: { params: Promise<{ id: string
       </header>
 
       <div className="flex min-h-0 flex-1">
+        {/* ---- activity rail ------------------------------------------- */}
         <nav
+          aria-label="Workspace views"
+          className="flex w-10 shrink-0 flex-col items-center gap-0.5 border-r border-(--border-hairline) bg-(--surface-void) py-1.5"
+        >
+          {RAIL.map(({ id, label, Icon }) => (
+            <button
+              key={id}
+              onClick={() => setSidebar(id)}
+              title={label}
+              aria-label={label}
+              aria-pressed={sidebar === id}
+              className={`relative flex h-8 w-8 items-center justify-center rounded-sm transition ${
+                sidebar === id
+                  ? "bg-(--accent-tint) text-(--accent)"
+                  : "text-(--text-tertiary) hover:bg-white/[.05] hover:text-(--text-secondary)"
+              }`}
+            >
+              {sidebar === id && (
+                <span className="absolute left-0 h-4 w-[2px] rounded-r bg-(--accent)" />
+              )}
+              <Icon className="h-4 w-4" />
+            </button>
+          ))}
+          <button
+            onClick={() => setDrawer(drawer === "terminal" ? null : "terminal")}
+            title="Terminal"
+            aria-label="Terminal"
+            className={`mt-auto flex h-8 w-8 items-center justify-center rounded-sm transition ${
+              drawer === "terminal"
+                ? "bg-(--accent-tint) text-(--accent)"
+                : "text-(--text-tertiary) hover:bg-white/[.05] hover:text-(--text-secondary)"
+            }`}
+          >
+            <IconTerminal className="h-4 w-4" />
+          </button>
+        </nav>
+
+        {/* ---- the rail's panel ---------------------------------------- */}
+        <section
           style={{ width: sidebarResize.width }}
           className="flex shrink-0 flex-col border-r border-(--border-hairline) bg-(--surface-sidebar)"
         >
-          <div className="flex shrink-0 gap-1 border-b border-(--border-hairline) p-1">
-            {(["files", "git"] as const).map((item) => (
-              <button
-                key={item}
-                onClick={() => setSidebar(item)}
-                className={`flex-1 rounded px-2 py-1 text-[11px] font-medium capitalize ${
-                  sidebar === item
-                    ? "bg-(--accent-tint) text-(--accent)"
-                    : "text-(--text-secondary) hover:text-(--text-primary)"
-                }`}
-              >
-                {item === "git" ? "Source control" : "Files"}
-              </button>
-            ))}
-          </div>
-          <div className="min-h-0 flex-1">
-            {sidebar === "files" ? (
+          <header className="flex h-7 shrink-0 items-center justify-between border-b border-(--border-hairline) px-2.5">
+            <span className="lab-label">
+              {RAIL.find((item) => item.id === sidebar)?.label}
+            </span>
+            {sidebar === "files" && (
+              <span className="lab-mono text-[10px] text-(--text-tertiary)">
+                {tree.length} root item{tree.length === 1 ? "" : "s"}
+              </span>
+            )}
+          </header>
+
+          <div className="min-h-0 flex-1 overflow-hidden">
+            {sidebar === "files" && (
               <FileTree
                 tree={tree}
                 activeFileId={activePath}
@@ -436,7 +731,8 @@ export default function WorkspacePage({ params }: { params: Promise<{ id: string
                 onRenameNode={renameNode}
                 onDeleteNode={deleteNode}
               />
-            ) : (
+            )}
+            {sidebar === "git" && (
               <GitPanel
                 workspaceId={workspaceId}
                 role={effectiveRole}
@@ -444,8 +740,53 @@ export default function WorkspacePage({ params }: { params: Promise<{ id: string
                 onCheckout={() => void loadTree().catch(() => undefined)}
               />
             )}
+            {sidebar === "search" && (
+              <SearchPanel
+                workspaceId={workspaceId}
+                tree={tree}
+                onOpenFile={openPath}
+              />
+            )}
+            {sidebar === "graph" && (
+              <KnowledgeGraph
+                workspaceId={workspaceId}
+                highlightedFiles={agent.changedFiles}
+                onOpenFile={openPath}
+              />
+            )}
+            {sidebar === "diagnostics" && (
+              <DiagnosticsPanel
+                workspaceId={workspaceId}
+                events={agent.events}
+                tasks={agent.tasks}
+                revision={treeRevision}
+              />
+            )}
+            {sidebar === "settings" && (
+              <dl className="flex flex-col gap-2 px-2.5 py-2 text-[12px]">
+                {[
+                  ["Workspace", workspace?.name ?? ""],
+                  ["Identifier", workspaceId],
+                  ["Default branch", workspace?.default_branch ?? ""],
+                  ["Your role", effectiveRole],
+                  ["Members in the room", String(socket.members.length)],
+                  ["Document channel", socket.connected ? "connected" : "reconnecting"],
+                ].map(([label, value]) => (
+                  <div key={label}>
+                    <dt className="lab-label">{label}</dt>
+                    <dd className="lab-mono break-all text-(--text-secondary)">{value}</dd>
+                  </div>
+                ))}
+                <button
+                  onClick={invite}
+                  className="mt-1 rounded-sm border border-(--border-hairline-strong) py-1 text-[12px] text-(--text-secondary) transition hover:border-(--accent) hover:text-(--accent)"
+                >
+                  Invite a collaborator
+                </button>
+              </dl>
+            )}
           </div>
-        </nav>
+        </section>
 
         <div
           onMouseDown={sidebarResize.startDrag}
@@ -454,6 +795,7 @@ export default function WorkspacePage({ params }: { params: Promise<{ id: string
           aria-orientation="vertical"
         />
 
+        {/* ---- the workspace itself ------------------------------------ */}
         <main className="flex min-w-0 flex-1 flex-col">
           <Tabs
             tabs={tabs}
@@ -461,12 +803,41 @@ export default function WorkspacePage({ params }: { params: Promise<{ id: string
             onSelect={setActivePath}
             onClose={closeTab}
           />
+
+          {/* Breadcrumbs: where this file sits in the project. */}
+          {activePath && (
+            <div className="flex h-6 shrink-0 items-center gap-1 border-b border-(--border-hairline) bg-(--surface-panel) px-2.5">
+              {breadcrumbs.map((part, index) => (
+                <span key={index} className="flex items-center gap-1">
+                  {index > 0 && (
+                    <span className="text-[10px] text-(--text-tertiary)">/</span>
+                  )}
+                  <span
+                    className={`lab-mono text-[10.5px] ${
+                      index === breadcrumbs.length - 1
+                        ? "text-(--text-secondary)"
+                        : "text-(--text-tertiary)"
+                    }`}
+                  >
+                    {part}
+                  </span>
+                </span>
+              ))}
+              {peersHere.length > 0 && (
+                <span className="lab-mono ml-auto text-[10.5px] text-(--accent)">
+                  {peersHere.map((item) => item.user.name).join(", ")} editing here
+                </span>
+              )}
+            </div>
+          )}
+
           <div className="min-h-0 flex-1">
             {activePath ? (
               <CollabEditor
                 workspaceId={workspaceId}
                 path={activePath}
                 peers={peersHere}
+                revealLine={revealLine}
                 onCursorChange={(position) => {
                   setCursor(position);
                   socket.updatePresence({
@@ -483,8 +854,15 @@ export default function WorkspacePage({ params }: { params: Promise<{ id: string
                 }}
               />
             ) : (
-              <div className="flex h-full items-center justify-center bg-(--surface-editor) text-[13px] text-neutral-500">
-                Open a file to start editing.
+              <div className="lab-grid flex h-full flex-col items-center justify-center gap-3 bg-(--surface-editor)">
+                <RitzzCore size={56} state="idle" detailed />
+                <p className="text-[13.5px] text-(--text-secondary)">
+                  Open a file to start building.
+                </p>
+                <p className="max-w-xs text-center text-[12px] leading-relaxed text-(--text-tertiary)">
+                  Or ask RITZZ in the console on the right — it reads this whole
+                  project before it answers.
+                </p>
               </div>
             )}
           </div>
@@ -499,7 +877,7 @@ export default function WorkspacePage({ params }: { params: Promise<{ id: string
               />
               <div
                 style={{ height: drawerResize.height }}
-                className="shrink-0 border-t border-(--border-hairline)"
+                className="shrink-0 border-t border-(--border-hairline) bg-(--surface-panel)"
               >
                 {drawer === "console" ? (
                   <OutputPanel
@@ -529,33 +907,48 @@ export default function WorkspacePage({ params }: { params: Promise<{ id: string
             </>
           )}
 
-          <div className="flex h-7 shrink-0 items-center gap-1 border-t border-(--border-hairline) bg-(--surface-toolbar) px-2">
+          {/* ---- status bar ---------------------------------------------- */}
+          <div className="flex h-6 shrink-0 items-center gap-1 border-t border-(--border-hairline) bg-(--surface-toolbar) px-2">
             {(["console", "terminal"] as const).map((item) => (
               <button
                 key={item}
                 onClick={() => setDrawer(drawer === item ? null : item)}
-                className={`rounded px-2 py-0.5 text-[11px] capitalize ${
+                className={`rounded-sm px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] transition ${
                   drawer === item
                     ? "bg-(--accent-tint) text-(--accent)"
-                    : "text-(--text-secondary) hover:text-(--text-primary)"
+                    : "text-(--text-tertiary) hover:text-(--text-secondary)"
                 }`}
               >
                 {item}
               </button>
             ))}
-            <span className="ml-auto flex items-center gap-3 text-[11px] text-(--text-tertiary)">
+            <span className="lab-mono ml-auto flex items-center gap-3 text-[10.5px] text-(--text-tertiary)">
               {peersHere.length > 0 && (
-                <span>
+                <span className="text-(--accent)">
                   {peersHere.map((item) => item.user.name).join(", ")} here too
                 </span>
               )}
-              <span>
+              <span
+                className="flex items-center gap-1"
+                style={{
+                  color:
+                    docStatus === "connected"
+                      ? "var(--accent-run)"
+                      : docStatus === "readonly"
+                        ? "var(--accent-amber)"
+                        : "var(--text-tertiary)",
+                }}
+              >
+                <span
+                  className="h-1.5 w-1.5 rounded-full"
+                  style={{ background: "currentColor" }}
+                />
                 {docStatus === "connected"
-                  ? "Live"
+                  ? "LIVE"
                   : docStatus === "readonly"
-                    ? "Read-only"
+                    ? "READ-ONLY"
                     : docStatus === "connecting"
-                      ? "Connecting…"
+                      ? "CONNECTING…"
                       : "—"}
               </span>
               {cursor && (
@@ -581,6 +974,7 @@ export default function WorkspacePage({ params }: { params: Promise<{ id: string
                 role={effectiveRole}
                 onFilesChanged={onAgentFilesChanged}
                 onCollapse={() => setRitzzOpen(false)}
+                onActivity={setAgent}
               />
             </div>
           </>

@@ -48,7 +48,7 @@ export default function TerminalPanel({
     const terminal = new Terminal({
       convertEol: true,
       cursorBlink: true,
-      fontSize: 12,
+      fontSize: 13,
       theme: { background: "#1e1e1e", foreground: "#d4d4d4" },
     });
     const fit = new FitAddon();

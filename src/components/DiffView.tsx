@@ -14,13 +14,13 @@ export default function DiffView({ diff, maxLines = 24 }: DiffViewProps) {
   return (
     <details open={!truncated} className="group">
       <summary
-        className={`text-[11px] text-(--text-tertiary) cursor-pointer select-none ${
+        className={`text-[12px] text-(--text-tertiary) cursor-pointer select-none ${
           truncated ? "" : "hidden"
         }`}
       >
         {lines.length} diff lines — click to {truncated ? "expand" : "collapse"}
       </summary>
-      <pre className="mt-1 overflow-x-auto rounded-md bg-black/40 p-2 font-mono text-[11px] leading-[1.5]">
+      <pre className="lab-mono mt-1 overflow-x-auto rounded-sm border border-(--border-hairline) bg-(--surface-void) p-2 text-[12px] leading-[1.5]">
         {lines.map((line, index) => (
           <div key={index} className={lineClass(line)}>
             {line || " "}
@@ -33,10 +33,10 @@ export default function DiffView({ diff, maxLines = 24 }: DiffViewProps) {
 
 function lineClass(line: string): string {
   if (line.startsWith("+++") || line.startsWith("---")) {
-    return "text-neutral-500";
+    return "text-(--text-tertiary)";
   }
-  if (line.startsWith("@@")) return "text-sky-400";
-  if (line.startsWith("+")) return "bg-emerald-500/15 text-emerald-300";
-  if (line.startsWith("-")) return "bg-rose-500/15 text-rose-300";
+  if (line.startsWith("@@")) return "text-(--accent) bg-(--accent-tint)";
+  if (line.startsWith("+")) return "bg-(--accent-mint-tint) text-(--accent-run)";
+  if (line.startsWith("-")) return "bg-(--accent-stop-tint) text-(--accent-stop)";
   return "text-neutral-400";
 }

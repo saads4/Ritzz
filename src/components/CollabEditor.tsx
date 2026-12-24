@@ -31,6 +31,8 @@ interface CollabEditorProps {
   onSelectionChange?: (selection: Record<string, number>) => void;
   onStatusChange?: (status: string, detail?: string) => void;
   onRemoteChange?: (actorName: string, reason?: string) => void;
+  /** Scroll to this line when it changes, for graph and search navigation. */
+  revealLine?: number | null;
 }
 
 const MONACO_LANGUAGES: Record<string, string> = {
@@ -64,6 +66,7 @@ export default function CollabEditor({
   onSelectionChange,
   onStatusChange,
   onRemoteChange,
+  revealLine,
 }: CollabEditorProps) {
   const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null);
   const monacoRef = useRef<typeof import("monaco-editor") | null>(null);
@@ -77,6 +80,37 @@ export default function CollabEditor({
   const handleMount: OnMount = (instance, monaco) => {
     editorRef.current = instance;
     monacoRef.current = monaco;
+    // Keep the editor on the same graphite as the surrounding chrome: Monaco's
+    // stock dark theme is a different grey and reads as a pasted-in window.
+    monaco.editor.defineTheme("ritzz-lab", {
+      base: "vs-dark",
+      inherit: true,
+      rules: [
+        { token: "comment", foreground: "5c7080", fontStyle: "italic" },
+        { token: "keyword", foreground: "22d3ee" },
+        { token: "string", foreground: "3ddc97" },
+        { token: "number", foreground: "f0a92b" },
+        { token: "type", foreground: "67e8f9" },
+        { token: "function", foreground: "9bd7ff" },
+      ],
+      colors: {
+        "editor.background": "#0a0d11",
+        "editor.foreground": "#e4ecf2",
+        "editorLineNumber.foreground": "#39505f",
+        "editorLineNumber.activeForeground": "#22d3ee",
+        "editorCursor.foreground": "#22d3ee",
+        "editor.selectionBackground": "#22d3ee33",
+        "editor.lineHighlightBackground": "#111a21",
+        "editorIndentGuide.background1": "#16222b",
+        "editorIndentGuide.activeBackground1": "#24414f",
+        "editorWidget.background": "#11161c",
+        "editorWidget.border": "#1d2a33",
+        "editorGutter.background": "#0a0d11",
+        "scrollbarSlider.background": "#1d2a3399",
+        "scrollbarSlider.hoverBackground": "#22d3ee44",
+      },
+    });
+    monaco.editor.setTheme("ritzz-lab");
     setReady(true);
     const position = instance.getPosition();
     onCursorChange?.({
@@ -189,17 +223,26 @@ export default function CollabEditor({
     decorationsRef.current.set(decorations);
   }, [peers, path, ready]);
 
+  // Jumping to an entity from the graph or a search hit.
+  useEffect(() => {
+    const instance = editorRef.current;
+    if (!ready || !instance || !revealLine) return;
+    instance.revealLineInCenter(revealLine);
+    instance.setPosition({ lineNumber: revealLine, column: 1 });
+    instance.focus();
+  }, [revealLine, ready, path]);
+
   return (
     <div className="h-full bg-(--surface-editor)">
       <MonacoEditor
         key={path}
-        theme="vs-dark"
+        theme="ritzz-lab"
         language={languageFor(path)}
         onMount={handleMount}
         height="100%"
         options={{
           automaticLayout: true,
-          fontSize: 13,
+          fontSize: 14,
           fontFamily: "var(--font-mono)",
           minimap: { enabled: false },
           padding: { top: 8 },
@@ -232,7 +275,7 @@ function ensureCaretStyle(className: string, colour: string, name: string): void
       transform: translateY(-100%);
       background: ${colour};
       color: #fff;
-      font-size: 10px;
+      font-size: 11px;
       line-height: 1.4;
       padding: 0 4px;
       border-radius: 3px 3px 3px 0;

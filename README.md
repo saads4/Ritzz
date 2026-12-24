@@ -1,4 +1,4 @@
-# RITZZ — Your Collaborative AI Coding Environment
+# RITZZ — Your Personal Engineering Intelligence Lab
 
 A browser IDE where a team edits the same project together, and RITZZ — an
 agentic AI assistant that understands the whole codebase — plans, writes,
@@ -9,10 +9,20 @@ Developers ──▶ Next.js IDE ──▶ RITZZ Core (FastAPI) ──▶ RITZZ 
                   live editing · presence · diffs      AST graph · RAG · tools
 ```
 
-Open a workspace and you get the editor and the agent side by side: the file
-tree and tabs on the left, the shared editor in the middle, and a RITZZ panel
-on the right that streams the agent's reasoning, tool calls, diffs and test
-results as they happen.
+Open a workspace and you get the editor and the agent side by side. A top bar
+carries the workspace switcher, branch, collaborators and RITZZ's current
+state; an activity rail on the left switches the side panel between the file
+explorer, source control, search, the knowledge graph, diagnostics and
+workspace settings; the shared editor sits in the middle over a console and
+terminal drawer; and a resizable RITZZ panel on the right streams the agent's
+reasoning, tool calls, diffs and test results as they happen.
+
+The interface is a dark engineering-lab theme — graphite surfaces, hairline
+borders, a cyan instrument accent, Inter for the UI and JetBrains Mono for
+code. RITZZ's emblem doubles as the state indicator, and every state it shows
+(idle, thinking, executing, verifying, completed, error) is derived from real
+backend events, never simulated. All motion respects
+`prefers-reduced-motion`.
 
 ## What it does
 

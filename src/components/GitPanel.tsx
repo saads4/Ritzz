@@ -124,16 +124,16 @@ export default function GitPanel({
     : [];
 
   return (
-    <div className="flex h-full flex-col text-[12px]">
+    <div className="flex h-full flex-col text-[13px]">
       <div className="flex h-8 shrink-0 items-center justify-between gap-2 px-2.5">
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-(--text-tertiary)">
+        <span className="text-[12px] font-semibold uppercase tracking-wide text-(--text-tertiary)">
           Source control
         </span>
         <button
           title="Refresh"
           aria-label="Refresh source control"
           onClick={refresh}
-          className="rounded p-1 text-(--text-secondary) hover:bg-black/[.06] hover:text-(--text-primary) dark:hover:bg-white/[.08]"
+          className="rounded p-1 text-(--text-secondary) hover:bg-white/[.06] hover:text-(--accent)"
         >
           <IconRefresh className="h-3.5 w-3.5" />
         </button>
@@ -146,7 +146,7 @@ export default function GitPanel({
             value={status?.branch ?? ""}
             onChange={(event) => switchTo(event.target.value)}
             disabled={!mayCommit}
-            className="min-w-0 flex-1 rounded border border-(--border-hairline) bg-transparent px-1.5 py-1 text-[11px] outline-none disabled:opacity-60"
+            className="min-w-0 flex-1 rounded border border-(--border-hairline) bg-transparent px-1.5 py-1 text-[12px] outline-none disabled:opacity-60"
           >
             {(status?.branches ?? []).map((branch) => (
               <option key={branch.name} value={branch.name}>
@@ -157,17 +157,17 @@ export default function GitPanel({
           <button
             onClick={newBranch}
             disabled={!mayCommit}
-            className="rounded border border-(--border-hairline) px-2 py-1 text-[11px] text-(--text-secondary) hover:text-(--text-primary) disabled:opacity-60"
+            className="rounded border border-(--border-hairline) px-2 py-1 text-[12px] text-(--text-secondary) hover:text-(--text-primary) disabled:opacity-60"
           >
             New
           </button>
         </div>
 
-        <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-(--text-tertiary)">
+        <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-(--text-tertiary)">
           Changes ({changes.length})
         </div>
         {changes.length === 0 && (
-          <p className="mb-3 text-[11px] text-(--text-tertiary)">
+          <p className="mb-3 text-[12px] text-(--text-tertiary)">
             Nothing has changed since the last commit.
           </p>
         )}
@@ -176,20 +176,20 @@ export default function GitPanel({
             <li key={`${item.change}-${item.path}`}>
               <button
                 onClick={() => showDiff(item.path)}
-                className="flex w-full items-center gap-1.5 rounded px-1 py-0.5 text-left hover:bg-black/[.05] dark:hover:bg-white/[.06]"
+                className="flex w-full items-center gap-1.5 rounded px-1 py-0.5 text-left hover:bg-white/[.05]"
               >
                 <span
-                  className={`w-3 shrink-0 font-mono text-[11px] ${
+                  className={`w-3 shrink-0 font-mono text-[12px] ${
                     item.change === "A"
-                      ? "text-emerald-500"
+                      ? "text-(--accent-run)"
                       : item.change === "D"
-                        ? "text-rose-500"
+                        ? "text-(--accent-stop)"
                         : "text-amber-500"
                   }`}
                 >
                   {item.change}
                 </span>
-                <span className="truncate text-[11.5px]">{item.path}</span>
+                <span className="truncate text-[12.5px]">{item.path}</span>
               </button>
             </li>
           ))}
@@ -198,10 +198,10 @@ export default function GitPanel({
         {openDiff && (
           <div className="mb-3 rounded border border-(--border-hairline) p-1.5">
             <div className="mb-1 flex items-center justify-between">
-              <span className="truncate font-mono text-[11px]">{openDiff.path}</span>
+              <span className="truncate font-mono text-[12px]">{openDiff.path}</span>
               <button
                 onClick={() => setOpenDiff(null)}
-                className="text-[11px] text-(--text-tertiary) hover:text-(--text-primary)"
+                className="text-[12px] text-(--text-tertiary) hover:text-(--text-primary)"
               >
                 Close
               </button>
@@ -216,27 +216,27 @@ export default function GitPanel({
           rows={2}
           disabled={!mayCommit}
           placeholder="Commit message"
-          className="w-full resize-none rounded-md border border-(--border-hairline-strong) bg-white px-2 py-1.5 text-[11.5px] outline-none placeholder:text-(--text-tertiary) focus-visible:border-(--accent) disabled:opacity-60 dark:bg-white/[.06]"
+          className="w-full resize-none rounded-md border border-(--border-hairline-strong) bg-(--surface-void) px-2 py-1.5 text-[12.5px] outline-none placeholder:text-(--text-tertiary) focus-visible:border-(--accent) disabled:opacity-60"
         />
         <button
           onClick={commit}
           disabled={!mayCommit || busy || !message.trim() || changes.length === 0}
-          className="mt-1.5 h-7 w-full rounded-md bg-(--accent) text-[12px] font-medium text-white transition hover:brightness-110 disabled:opacity-50"
+          className="mt-1.5 h-7 w-full rounded-md bg-(--accent) text-[13px] font-medium text-white transition hover:brightness-110 disabled:opacity-50"
         >
           {busy ? "Committing…" : `Commit ${changes.length} file(s)`}
         </button>
 
-        <div className="mt-4 mb-1 text-[10px] font-semibold uppercase tracking-wide text-(--text-tertiary)">
+        <div className="mt-4 mb-1 text-[11px] font-semibold uppercase tracking-wide text-(--text-tertiary)">
           History
         </div>
         <ul className="flex flex-col gap-1">
           {commits.length === 0 && (
-            <li className="text-[11px] text-(--text-tertiary)">No commits yet.</li>
+            <li className="text-[12px] text-(--text-tertiary)">No commits yet.</li>
           )}
           {commits.map((entry) => (
             <li key={entry.id} className="leading-snug">
-              <div className="truncate text-[11.5px]">{entry.message}</div>
-              <div className="text-[10.5px] text-(--text-tertiary)">
+              <div className="truncate text-[12.5px]">{entry.message}</div>
+              <div className="text-[11.5px] text-(--text-tertiary)">
                 {new Date(entry.created_at).toLocaleString()} · {entry.changed_files ?? 0} file(s)
                 {entry.agent_session_id ? " · RITZZ" : ""}
               </div>

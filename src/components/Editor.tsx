@@ -49,7 +49,7 @@ export default function Editor({ filename, value, onChange, onCursorChange }: Ed
         height="100%"
         options={{
           automaticLayout: true,
-          fontSize: 13,
+          fontSize: 14,
           fontFamily: "var(--font-mono)",
           minimap: { enabled: false },
           padding: { top: 8 },

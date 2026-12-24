@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/ritzz";
+import RitzzCore from "@/components/RitzzCore";
 import { useToast } from "@/components/ToastProvider";
 
 export default function LoginPage() {
@@ -38,10 +39,21 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-1 items-center justify-center bg-(--surface-panel) px-6">
-      <form onSubmit={submit} className="w-full max-w-sm">
-        <h1 className="mb-1 text-[28px] font-semibold tracking-tight">RITZZ</h1>
-        <p className="mb-8 text-[13px] text-(--text-secondary)">
+    <div className="lab-grid flex min-h-screen flex-1 items-center justify-center bg-(--surface-panel) px-6">
+      <form
+        onSubmit={submit}
+        className="w-full max-w-sm rounded-sm border border-(--border-hairline) bg-(--surface-sidebar)/90 p-6 shadow-2xl shadow-black/50 backdrop-blur-sm"
+      >
+        <div className="mb-5 flex items-center gap-3">
+          <RitzzCore size={44} state="idle" detailed />
+          <span className="flex flex-col leading-none">
+            <span className="text-[21px] font-semibold tracking-[0.26em] text-(--text-primary)">
+              RITZZ
+            </span>
+            <span className="lab-label mt-1.5">Engineering intelligence lab</span>
+          </span>
+        </div>
+        <p className="mb-6 text-[13.5px] leading-relaxed text-(--text-secondary)">
           {mode === "login"
             ? "Sign in to your collaborative workspaces."
             : "Create an account to start a workspace."}
@@ -77,7 +89,7 @@ export default function LoginPage() {
         <button
           type="submit"
           disabled={busy}
-          className="mt-2 h-9 w-full rounded-md bg-(--accent) text-[13px] font-medium text-white transition hover:brightness-110 disabled:opacity-60"
+          className="mt-2 h-9 w-full rounded-sm border border-(--accent)/60 bg-(--accent-tint) text-[13px] font-semibold tracking-[0.1em] text-(--accent) transition hover:bg-(--accent)/25 disabled:opacity-50"
         >
           {busy ? "Working…" : mode === "login" ? "Sign in" : "Create account"}
         </button>
@@ -85,7 +97,7 @@ export default function LoginPage() {
         <button
           type="button"
           onClick={() => setMode(mode === "login" ? "signup" : "login")}
-          className="mt-4 w-full text-[12px] text-(--text-secondary) hover:text-(--accent)"
+          className="mt-4 w-full text-[13px] text-(--text-secondary) hover:text-(--accent)"
         >
           {mode === "login"
             ? "No account yet? Create one"
@@ -115,16 +127,16 @@ function Field({
 }) {
   return (
     <label className="mb-3 block">
-      <span className="mb-1 block text-[12px] text-(--text-secondary)">{label}</span>
+      <span className="mb-1 block text-[13px] text-(--text-secondary)">{label}</span>
       <input
         type={type}
         value={value}
         required={required}
         autoComplete={autoComplete}
         onChange={(event) => onChange(event.target.value)}
-        className="h-9 w-full rounded-md border border-(--border-hairline-strong) bg-white px-3 text-[13px] outline-none focus-visible:border-(--accent) dark:bg-white/[.06]"
+        className="h-9 w-full rounded-md border border-(--border-hairline-strong) bg-(--surface-void) px-3 text-[14px] outline-none focus-visible:border-(--accent)"
       />
-      {hint && <span className="mt-1 block text-[11px] text-(--text-tertiary)">{hint}</span>}
+      {hint && <span className="mt-1 block text-[12px] text-(--text-tertiary)">{hint}</span>}
     </label>
   );
 }
