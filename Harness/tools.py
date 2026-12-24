@@ -412,12 +412,60 @@ TOOL_SCHEMA = [
     {"type": "function", "function": {"name": "run_command", "description": "Run a PowerShell command in the project directory. Approval may be required.", "parameters": {"type": "object", "properties": {"command": {"type": "string"}, "timeout": {"type": "integer"}}, "required": ["command"], "additionalProperties": False}}},
 ]
 
+_INTERNAL_ARGUMENTS = {"_expected_sha256", "session_id", "source", "history_store"}
+
+
+def _schema_for(tool_name: str) -> dict:
+    """The declared parameters for one tool, or an empty schema if untyped."""
+    for entry in TOOL_SCHEMA:
+        function = entry.get("function", {})
+        if function.get("name") == tool_name:
+            return function.get("parameters", {}) or {}
+    return {}
+
+
+def check_arguments(tool_name: str, arguments: dict) -> str:
+    """Report what is wrong with a tool call, as advice the model can act on.
+
+    Calling a tool with a key it does not take raises TypeError, which reaches
+    the model as a bare Python error it cannot learn anything from. Naming the
+    accepted parameters instead lets it correct the call and try again.
+    """
+    schema = _schema_for(tool_name)
+    properties = schema.get("properties")
+    if not isinstance(properties, dict):
+        return ""
+    allowed = set(properties)
+    unexpected = [
+        key for key in arguments
+        if key not in allowed and key not in _INTERNAL_ARGUMENTS
+    ]
+    missing = [key for key in schema.get("required", []) if key not in arguments]
+    problems = []
+    if unexpected:
+        problems.append(
+            f"does not take {', '.join(sorted(unexpected))}"
+        )
+    if missing:
+        problems.append(f"requires {', '.join(missing)}")
+    if not problems:
+        return ""
+    accepted = ", ".join(sorted(allowed)) or "no arguments"
+    return (
+        f"{tool_name} {' and '.join(problems)}. "
+        f"It accepts: {accepted}. Call it again with the correct arguments."
+    )
+
+
 def execute_tool(
     tool_name: str, arguments: dict, approved: bool = False, history_store=None
 ):
     """Check permission, run a named tool, and return a consistent result."""
     if tool_name not in TOOL_MAP:
         return {"ok": False, "error": f"Unknown tool: {tool_name}"}
+    complaint = check_arguments(tool_name, arguments)
+    if complaint:
+        return {"ok": False, "error": complaint, "invalid_arguments": True}
     action, reason = permission_check(tool_name, arguments)
     if action == "deny":
         return {"ok": False, "blocked": True, "error": reason}

@@ -14,8 +14,11 @@ there is no second source of truth for files, permissions, or history.
 ┌───────────────▼──────────────────────────────────────────────┐
 │  RITZZ Core · FastAPI/uvicorn · :8000                        │
 │                                                              │
-│  routers/     auth · workspaces · files · sockets            │
+│  routers/     auth · workspaces · files · agent · vcs ·      │
+│               sockets                                        │
 │  realtime/    hub (presence, events) · collab (CRDT docs)    │
+│  agentcore/   runner: binds the harness to one workspace     │
+│  vcs/         commits, branches, blobs, diffs                │
 │  workspaces/  working tree, path containment, file locks     │
 │  deps.py      one role → permission mapping                  │
 │  harness_bridge.py ──┐                                       │
@@ -60,14 +63,47 @@ occasionally overwrites files. See [collaboration.md](collaboration.md).
 
 | Path | Transport | Carries |
 |---|---|---|
-| `/api/**` | REST, cookie session | Accounts, workspaces, members, files, activity |
-| `/ws/workspace/{id}` | WebSocket, JSON | Presence, cursors, tree changes, chat, agent events |
+| `/api/**` | REST, cookie session | Accounts, workspaces, members, files, activity, agent, version control |
+| `/ws/workspace/{id}` | WebSocket, JSON | Presence, cursors, tree changes, agent notices |
 | `/ws/doc/{id}?path=` | WebSocket, JSON + base64 | CRDT updates for one file |
+| `/api/…/agent/sessions/{id}/stream` | Server-Sent Events | One agent session's run |
 
-Two sockets rather than one: document editing is a stream of CRDT updates with
-its own lifecycle, while everything else is UI messaging. Keeping them apart
-means a busy file cannot delay a presence update, and a reconnecting editor
-re-syncs one document instead of the whole workspace.
+Three transports, because they carry different things. Editing is a stream of
+CRDT updates with its own lifecycle. Presence is small UI messaging that must
+not queue behind a busy file. An agent run is one-way, long-lived, and needs to
+survive a reconnection — which is exactly what SSE does without a library.
+
+A reconnecting editor re-syncs one document rather than the whole workspace,
+because it sends its Yjs state vector and the server replies with only what it
+is missing.
+
+## One agent run, end to end
+
+```
+RITZZ panel ──POST /messages──▶ runner.start()
+      │                              │ flush every open document to disk
+      │                              │ spawn a thread, runtime.bind(root, emitter,
+      │                              │   approver, actor)
+      │                              ▼
+      │                        agents.stream_turn()   ← the real LangGraph
+      │                              │
+      │   emit() ──────────────┐     │ node updates
+      │                        ▼     ▼
+      └──SSE◀── _publish() ── agent_messages rows ── hub notices
+                   ▲                 │
+                   │                 │ a write needs a decision
+        approval_requests row ◀──────┘
+                   │
+      POST /approvals/{id} ──▶ threading.Event ──▶ the tool runs
+                                                        │
+                        new bytes ──▶ apply_server_text ──▶ open editors
+```
+
+The run executes on a worker thread because the harness is synchronous; events
+reach the event loop through `call_soon_threadsafe`, and an approval parks that
+thread on a `threading.Event` until a collaborator decides over HTTP. A write
+that lands during the review is refused rather than applied, because the
+approval captured a hash of what was reviewed.
 
 ## Per-workspace isolation
 

@@ -14,7 +14,8 @@ from langgraph.graph import StateGraph, START, END
 
 from codebase import CodebaseError, CodebaseKnowledgeBase
 from tools import (
-    TOOL_SCHEMA, execute_tool, TOOL_MAP, preview_file_patch, preview_rollback
+    TOOL_SCHEMA, execute_tool, TOOL_MAP, preview_file_patch, preview_rollback,
+    check_arguments,
 )
 from history import ProjectHistory
 from runtime import emit, project_root, request_approval, setting
@@ -96,6 +97,7 @@ class AgentState(TypedDict, total=False):
     plan: dict
     approval_denied: bool
     repair_file_path: str
+    repair_counts: dict
     retrieval_context: str
     retrieval_error: str
     test_command: str
@@ -107,19 +109,86 @@ class AgentState(TypedDict, total=False):
     debug_patch_applied: bool
     resume_mode: bool
 
+def _json_spans(text: str):
+    """Yield balanced {...} spans from model output, earliest start first.
+
+    A single greedy match runs from the first brace to the last one, so any
+    JSON example mentioned in the model's prose swallows the real object and
+    the parse fails. Scanning for balanced braces returns each candidate on
+    its own, string contents and escapes respected.
+    """
+    for start, character in enumerate(text):
+        if character != "{":
+            continue
+        depth = 0
+        in_string = escaped = False
+        for index in range(start, len(text)):
+            char = text[index]
+            if in_string:
+                if escaped:
+                    escaped = False
+                elif char == "\\":
+                    escaped = True
+                elif char == '"':
+                    in_string = False
+                continue
+            if char == '"':
+                in_string = True
+            elif char == "{":
+                depth += 1
+            elif char == "}":
+                depth -= 1
+                if depth == 0:
+                    yield text[start:index + 1]
+                    break
+
 def _json_object(raw: str) -> dict:
     """Pull a JSON object out of model output and turn it into a dictionary."""
-    raw = raw.strip()
+    raw = (raw or "").strip()
+    # Deliberation the model leaves in the body routinely quotes JSON; what it
+    # means as output is whatever follows the closing marker.
+    if "</think>" in raw:
+        raw = raw.rpartition("</think>")[2].strip()
     raw = re.sub(r"^```(?:json)?\s*", "", raw)
     raw = re.sub(r"\s*```$", "", raw)
-    match = re.search(r"\{.*\}", raw, re.DOTALL)
-    if not match:
-        raise ValueError("Model did not return a JSON object.")
-    return json.loads(match.group())
+    for candidate in _json_spans(raw):
+        try:
+            parsed = json.loads(candidate)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(parsed, dict):
+            return parsed
+    raise ValueError("Model did not return a JSON object.")
 
 def _model(messages, tools=None):
     """Send a prompt to the local Ollama model and return its response."""
     return chat(model=MODEL, messages=messages, tools=tools, think=False)
+
+_EXPLAIN_REQUEST = re.compile(
+    r"\b(explain|describe|summari[sz]e|what|why|which|who|where|"
+    r"how (?:does|do|did|is|are|would|should)|walk me through|tell me about)\b",
+    re.IGNORECASE,
+)
+_CHANGE_REQUEST = re.compile(
+    r"\b(create|add|implement|build|generate|write|refactor|rename|move|"
+    r"delete|remove|fix|repair|debug|correct|convert|migrate|update|"
+    r"run the tests|run tests|pytest|test suite)\b",
+    re.IGNORECASE,
+)
+
+def _forced_route(user_input: str) -> str:
+    """The route a request plainly needs when the classifier shrugs.
+
+    The classifier is a small model emitting JSON, and anything it cannot be
+    read from falls back to plain chat. For a request to change or fix code
+    that failure is not harmless: the model describes a fix instead of making
+    one. This fires only when the classifier chose llm, and never for a
+    request phrased as a question.
+    """
+    text = (user_input or "").strip()
+    if not text or text.endswith("?") or _EXPLAIN_REQUEST.search(text):
+        return ""
+    return "planner" if _CHANGE_REQUEST.search(text) else ""
 
 def intent_router(state: AgentState):
     """Decide whether to answer directly, use a tool, or start a build plan."""
@@ -143,7 +212,9 @@ Available tools: """ + ", ".join(TOOL_MAP.keys()) +
     ])
     try:
         decision = _json_object(response.message.content)
-    except Exception:
+    except (ValueError, json.JSONDecodeError) as exc:
+        emit("reasoning", f"Could not read the route classifier's answer: {exc}",
+             degraded=True)
         decision = {"route": "llm"}
     route = decision.get("route", "llm")
     if route == "tools":
@@ -158,6 +229,11 @@ Available tools: """ + ", ".join(TOOL_MAP.keys()) +
                 "tool_purpose": "direct"
             }
     if route == "planner":
+        return {"route": "planner", "build_active": True, "tool_purpose": "build_inspection"}
+    if _forced_route(state["user_input"]) == "planner":
+        emit("reasoning",
+             "This request asks for a change rather than an explanation, "
+             "so RITZZ is planning the work instead of answering.")
         return {"route": "planner", "build_active": True, "tool_purpose": "build_inspection"}
     return {"route": "llm", "tool_purpose": "normal"}
 
@@ -429,11 +505,63 @@ Treat test_summary and debug_error as authoritative; report any unresolved test 
         ]
     response = _model(messages, tools=TOOL_SCHEMA)
     assistant_message = response.message
-    return {
+    updates = {
         "messages": list(state["messages"]) + [assistant_message],
         "tool_calls": assistant_message.tool_calls or [],
         "tool_rounds": state.get("tool_rounds", 0) + 1
     }
+    if not updates["tool_calls"]:
+        written = _text_tool_call(getattr(assistant_message, "content", "") or "")
+        if written:
+            emit("tool",
+                 f"RITZZ wrote out a {written['name']} call instead of making one; "
+                 "running it through the usual review.")
+            updates["pending_actions"] = [written]
+            updates["tool_purpose"] = (
+                "direct_edit" if written["name"] in _WRITE_TOOLS else "direct"
+            )
+    return updates
+
+_WRITE_TOOLS = {"write_file", "generate_file", "update_file", "delete_file"}
+
+
+def _text_tool_call(content: str):
+    """A tool call the model typed out instead of making.
+
+    Small models often answer a request to change code with the JSON for the
+    call rather than emitting a call, which ends the turn with the work only
+    described. Such a reply is taken up only when it is unambiguous: the whole
+    reply is one JSON object naming a known tool, with arguments that pass the
+    same validation as any other call. It then runs through the usual preview,
+    diff and approval path, so nothing is written without review.
+    """
+    text = (content or "").strip()
+    if "</think>" in text:
+        text = text.rpartition("</think>")[2].strip()
+    text = re.sub(r"^```(?:json)?\s*", "", text)
+    text = re.sub(r"\s*```$", "", text).strip()
+    # The reply must be the call itself, not prose that mentions one.
+    if not text.startswith("{") or not text.endswith("}"):
+        return None
+    try:
+        parsed = json.loads(text)
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(parsed, dict):
+        return None
+    name = parsed.get("name") or parsed.get("tool")
+    if not isinstance(name, str) or name not in TOOL_MAP:
+        return None
+    arguments = parsed.get("arguments")
+    if not isinstance(arguments, dict):
+        # Some replies put the arguments beside the name rather than under it.
+        arguments = {
+            key: value for key, value in parsed.items()
+            if key not in {"name", "tool", "arguments"}
+        }
+    if check_arguments(name, arguments):
+        return None
+    return {"name": name, "arguments": arguments, "source": "text"}
 
 def _patch_impact(path):
     """Return graph entities that may be affected by changing one source file."""
@@ -629,7 +757,14 @@ def _run_build_checks(state, purpose, results):
             entry for entry in results
             if entry["tool"] in {"write_file", "generate_file", "update_file"}
         ]
-        if writes and all(entry["result"].get("ok") for entry in writes):
+        # Judge each target file, not each call: when a file is written and a
+        # later redundant call for the same path is refused, the file is still
+        # on disk and the tests should run.
+        per_path: dict[str, bool] = {}
+        for entry in writes:
+            path = str(entry.get("arguments", {}).get("path", ""))
+            per_path[path] = per_path.get(path, False) or bool(entry["result"].get("ok"))
+        if writes and all(per_path.values()):
             if not test_command:
                 test_command = _select_test_command({"test_command": ""})
             test_summary = "No test suite detected; generated files passed syntax checks."
@@ -638,8 +773,11 @@ def _run_build_checks(state, purpose, results):
                     "name": "run_tests",
                     "arguments": {"command": test_command, "timeout": 180},
                 })
-        else:
+        elif writes:
             test_summary = "Tests were not run because one or more file writes failed."
+        else:
+            # Nothing was written, so there is nothing to say about writes.
+            test_summary = state.get("test_summary", "") or "No files were changed."
     elif purpose == "debug_patch":
         patches = [entry for entry in results if entry["tool"] == "update_file"]
         patch_applied = any(entry["result"].get("ok") for entry in patches)
@@ -653,12 +791,45 @@ def _run_build_checks(state, purpose, results):
     if test_entry:
         results.append(test_entry)
         test_summary = _test_summary(test_entry["result"], test_command)
+    else:
+        # A run the model asked for itself is still a run: report its outcome
+        # rather than a stale "no test suite detected".
+        ran = [entry for entry in results if entry["tool"] == "run_tests"]
+        if ran:
+            test_entry = ran[-1]
+            command = str(test_entry.get("arguments", {}).get("command", "")) \
+                or test_command
+            test_command = test_command or command
+            test_summary = _test_summary(test_entry["result"], command)
     debug_error = state.get("debug_error", "")
     if test_entry and test_entry["result"].get("ok"):
         debug_error = ""
     elif test_entry and not test_entry["result"].get("approval_denied"):
         debug_error = test_summary
     return test_entry, test_summary, debug_error, patch_applied, test_command
+
+def _dedupe_actions(actions):
+    """Drop repeated identical tool calls from the same round.
+
+    Small models sometimes emit one call twice in a single round. For a read
+    that is wasted work; for a write it is actively wrong, because the first
+    call succeeds and the second is refused ("already exists"), which made
+    _run_build_checks treat the successful write as a failed one and skip the
+    test run.
+    """
+    seen = set()
+    unique = []
+    for action in actions:
+        fingerprint = json.dumps(
+            [action.get("name"), action.get("arguments")],
+            sort_keys=True, ensure_ascii=False, default=str,
+        )
+        if fingerprint in seen:
+            emit("tool", f"Ignored a repeated {action.get('name')} call in the same round.")
+            continue
+        seen.add(fingerprint)
+        unique.append(action)
+    return unique
 
 def tool_node(state: AgentState):
     """Run pending tools and send their results back into the conversation."""
@@ -670,6 +841,7 @@ def tool_node(state: AgentState):
     } for call in state.get("tool_calls", []))
     for action in actions:
         action.setdefault("session_id", state.get("session_id", "default"))
+    actions = _dedupe_actions(actions)
     # Run independent read-only operations concurrently; writes and commands stay sequential.
     parallel, sequential = [], []
     for action in actions:
@@ -836,7 +1008,10 @@ def _select_test_command(plan):
             raise ValueError("Planner returned an invalid test command.")
         if command.strip():
             return command.strip()
-    root = Path.cwd()
+    # The workspace this run is bound to, never the server's working directory:
+    # one process serves many workspaces, and a cwd-relative search can find
+    # another project's tests -- including the server's own.
+    root = project_root()
     test_files = list(root.glob("test_*.py")) + list(root.glob("*_test.py"))
     for folder in (root / "tests", root / "test"):
         if folder.is_dir():
@@ -862,10 +1037,12 @@ def generator_node(state: AgentState):
     files = state["files"]
     index = state.get("file_index", 0)
     repair_path = state.get("repair_file_path", "")
-    if state.get("verification_error") and repair_path:
-        target = next(item for item in files if item["path"] == repair_path)
-    else:
-        target = files[index]
+    target = next(
+        (item for item in files if item["path"] == repair_path),
+        None,
+    ) if state.get("verification_error") and repair_path else None
+    if target is None:
+        target = files[min(index, len(files) - 1)]
     path = target["path"]
     existing = state.get("generated_files", {}).get(path, "")
     error = state.get("verification_error", "")
@@ -906,18 +1083,25 @@ Generate the complete contents for this file only."""
         {"role": "user", "content": prompt}
     ])
     code = response.message.content.strip()
+    # Deliberation left in the reply is prose, and prose in a .py file is a
+    # syntax error the repair loop cannot talk its way out of.
+    code = split_thinking(code)[1] or code
     code = re.sub(r"^```[a-zA-Z0-9_+-]*\s*", "", code)
     code = re.sub(r"\s*```$", "", code)
     generated = dict(state.get("generated_files", {}))
     generated[path] = code
     tasks = [dict(task) for task in state.get("tasks", [])]
     _task_progress(tasks, [path], "in_progress", retry=bool(error))
+    counts = dict(state.get("repair_counts", {}))
+    if error:
+        counts[path] = counts.get(path, 0) + 1
     updates = {
         "generated_files": generated,
         "file_index": index if error else index + 1,
         "verification_error": "",
         "repair_file_path": "",
         "repair_attempts": state.get("repair_attempts", 0) + (1 if error else 0),
+        "repair_counts": counts,
         "tasks": tasks,
     }
     _persist_task_state(state, updates, "in_progress")
@@ -1069,7 +1253,7 @@ def verifier_node(state: AgentState):
     """Check generated Python and JSON, then prepare any files to write."""
     generated = state.get("generated_files", {})
     errors = []
-    failed_path = ""
+    failed_paths = []
     for path, content in generated.items():
         suffix = path.lower().rsplit(".", 1)[-1] if "." in path else ""
         if suffix == "py":
@@ -1077,24 +1261,34 @@ def verifier_node(state: AgentState):
                 ast.parse(content, filename=path)
             except SyntaxError as exc:
                 errors.append(f"{path}: line {exc.lineno}: {exc.msg}")
-                failed_path = path
+                failed_paths.append(path)
         elif suffix == "json":
             try:
                 json.loads(content)
             except json.JSONDecodeError as exc:
                 errors.append(f"{path}: JSON line {exc.lineno}: {exc.msg}")
-                failed_path = path
+                failed_paths.append(path)
         if not content.strip():
             errors.append(f"{path}: generated file is empty.")
-            failed_path = path
+            failed_paths.append(path)
     if errors:
+        # Repair the files in the order they were generated, and only while a
+        # file still has budget left. Keeping just one path here meant that a
+        # run with two bad files repaired the same one forever and could never
+        # verify, because the other file's error never went away.
+        counts = dict(state.get("repair_counts", {}))
+        ordered = list(dict.fromkeys(failed_paths))
+        failed_path = next(
+            (path for path in ordered if counts.get(path, 0) < MAX_REPAIRS), "",
+        )
         tasks = [dict(task) for task in state.get("tasks", [])]
-        _task_progress(tasks, [failed_path], "failed", "\n".join(errors))
+        _task_progress(tasks, ordered, "failed", "\n".join(errors))
         updates = {
             "verification_error": "\n".join(errors),
             "repair_file_path": failed_path,
             "pending_actions": [],
             "repair_attempts": state.get("repair_attempts", 0),
+            "repair_counts": counts,
             "tasks": tasks,
         }
         _persist_task_state(state, updates, "failed")
@@ -1116,7 +1310,9 @@ def verifier_node(state: AgentState):
 def route_after_verifier(state):
     """Repair failed files, write valid files, or stop after too many repairs."""
     if state.get("verification_error"):
-        if state.get("repair_attempts", 0) >= MAX_REPAIRS:
+        # The verifier leaves repair_file_path empty once every failing file
+        # has used its repair budget.
+        if not state.get("repair_file_path"):
             return END
         return "generator"
     return "tools"
@@ -1133,7 +1329,7 @@ def route_after_llm(state):
                       or (state.get("test_result") or {}).get("approval_denied"))))
     ):
         return END
-    if state.get("tool_calls"):
+    if state.get("tool_calls") or state.get("pending_actions"):
         if state.get("tool_rounds", 0) >= MAX_TOOL_ROUNDS:
             return END
         return "tools"
@@ -1253,8 +1449,22 @@ def run_status_for(result):
         return "failed"
     return "in_progress"
 
-def final_message(result):
-    """Pull the assistant's closing text out of a finished run."""
+def split_thinking(text):
+    """Separate reasoning the model left in its reply from the reply itself.
+
+    qwen3 sometimes writes its deliberation into the message body, closed by a
+    </think> marker, even though the client asks for thinking to be disabled.
+    Returned as (reasoning, answer) so a caller can show them apart instead of
+    presenting thousands of words of deliberation as the answer.
+    """
+    text = (text or "").strip()
+    if "</think>" not in text:
+        return "", text
+    reasoning, _, answer = text.rpartition("</think>")
+    return reasoning.replace("<think>", "").strip(), answer.strip()
+
+def _closing_text(result):
+    """The raw content of the last message in a finished run."""
     messages = result.get("messages") or []
     if not messages:
         return ""
@@ -1262,6 +1472,17 @@ def final_message(result):
     return (getattr(last, "content", None) or (
         last.get("content") if isinstance(last, dict) else ""
     ) or "").strip()
+
+def final_message(result):
+    """Pull the assistant's closing text out of a finished run."""
+    raw = _closing_text(result)
+    reasoning, answer = split_thinking(raw)
+    # An unanswered reply is better shown as its reasoning than as nothing.
+    return answer or reasoning
+
+def final_reasoning(result):
+    """Reasoning the model left in its closing message, if it left any."""
+    return split_thinking(_closing_text(result))[0]
 
 def run_turn(user_input, session_id=None, resume_task_id=""):
     """Run one complete turn and return the final graph state."""

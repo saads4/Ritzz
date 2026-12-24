@@ -9,6 +9,11 @@ Developers ──▶ Next.js IDE ──▶ RITZZ Core (FastAPI) ──▶ RITZZ 
                   live editing · presence · diffs      AST graph · RAG · tools
 ```
 
+Open a workspace and you get the editor and the agent side by side: the file
+tree and tabs on the left, the shared editor in the middle, and a RITZZ panel
+on the right that streams the agent's reasoning, tool calls, diffs and test
+results as they happen.
+
 ## What it does
 
 **Edit together.** Every open file is a CRDT document. Two people typing in the
@@ -83,23 +88,28 @@ The agent is imported, not vendored: `server/harness_bridge.py` puts
 | Accounts, sessions, roles | **Done** — Argon2, cookie sessions, 4 roles enforced in API and agent |
 | Workspaces and membership | **Done** — invitations, role changes, activity feed |
 | File tree and contents | **Done** — path containment, per-file locks, attribution |
-| Real-time editing and presence | **Done** — CRDT documents, cursors, who-is-where |
+| Real-time editing and presence | **Done** — CRDT documents, live cursors, who-is-where |
 | Agent core | **Done** — per-workspace context, pluggable IO, role-aware permissions |
-| Agent sessions over the API | In progress — streaming, approvals, shared/private sessions |
-| Version control | Schema done, routers in progress |
-| Project intelligence endpoints | Schema done, routers in progress |
-| Collaborative frontend | In progress — the IDE shell still uses the original single-user path |
+| Agent sessions over the API | **Done** — SSE streaming, approvals, shared/private sessions |
+| Version control | **Done** — commits, branches, checkout, diffs |
+| Project intelligence endpoints | **Done** — knowledge graph and patch history |
+| Collaborative frontend | **Done** — the IDE at `/workspace/[id]`, with the RITZZ panel beside it |
 
-**The frontend has not yet been migrated.** The editor at `/project/[id]` still
-talks to the original Supabase backend, whose project no longer exists, so
-cloud projects are currently offline; local-folder mode still works. The
-RITZZ Core backend above is complete and tested, and the frontend moves onto it
-next. `supabase/` is kept until that migration lands.
+The IDE lives at `/workspace/[id]`: file explorer, tabbed Monaco editor bound to
+the shared CRDT document, source control, console and terminal, with the RITZZ
+panel on the right. Local-folder mode (`/local`) still works without a backend.
+
+Not implemented: merging one branch into another (`MergeRequest` exists in the
+schema but has no route), and the integrated terminal runs the active file
+rather than an interactive shell. The files under `src/app/project/`,
+`src/app/api/projects/`, `src/app/api/files/`, `src/lib/supabase.ts`,
+`src/lib/localDb.ts` and `supabase/` belong to the superseded Supabase path and
+are no longer reachable from the UI; they are safe to delete.
 
 ## Testing
 
 ```powershell
-python -m pytest     # 20 passed — 9 service, 11 agent
+python -m pytest     # 75 passed — 17 service, 58 agent
 npm run lint
 npx tsc --noEmit
 ```

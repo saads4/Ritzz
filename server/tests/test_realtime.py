@@ -168,3 +168,31 @@ def test_non_members_are_refused_both_sockets(client, make_user):
             with client.websocket_connect(url) as socket:
                 socket.receive_json()
         assert refused.value.code == 4403
+
+
+def test_server_side_writes_keep_non_ascii_text_intact(client, make_user):
+    """A save must not corrupt text above U+007F.
+
+    A Yrs text counts UTF-8 bytes, while Python counts characters. When the
+    two were mixed, writing over a file containing an em dash — which the
+    starter `main.py` has — truncated or wiped it, so this pins the units.
+    """
+    owner = make_user("Ada")
+    workspace = client.post(
+        "/api/workspaces", json={"name": "Unicode"}, headers=owner["headers"]
+    ).json()["id"]
+    base = f"/api/workspaces/{workspace}/files/content"
+
+    for content in (
+        "KEEP = 1\n",                       # replaces the em-dash starter file
+        "# caf\u00e9 \u2014 r\u00e9sum\u00e9\n",
+        "# caf\u00e9 \u2014 r\u00e9sum\u00e9 \U0001F600\n",
+        "a\U0001F600b\n",
+        "",
+    ):
+        assert client.put(
+            base, json={"path": "main.py", "content": content},
+            headers=owner["headers"],
+        ).status_code == 200
+        read = client.get(f"{base}?path=main.py", headers=owner["headers"]).json()
+        assert read["content"] == content, f"round trip changed {content!r}"

@@ -1,0 +1,39 @@
+{
+  "nodes": [
+    {
+      "id": "file:module.py",
+      "data": {
+        "node_type": "file",
+        "name": "module.py",
+        "file_path": "module.py",
+        "imports": [],
+        "calls": [],
+        "start_line": 1,
+        "end_line": 2
+      }
+    },
+    {
+      "id": "entity:module.py::before",
+      "data": {
+        "node_type": "function",
+        "name": "before",
+        "qualname": "before",
+        "file_path": "module.py",
+        "parent_id": "file:module.py",
+        "class_id": "",
+        "start_line": 1,
+        "end_line": 2,
+        "calls": []
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source": "file:module.py",
+      "target": "entity:module.py::before",
+      "data": {
+        "relation": "CONTAINS"
+      }
+    }
+  ]
+}

@@ -91,6 +91,33 @@ diff was reviewed. Routing patches through the CRDT extends that guarantee from
 "the file has not changed since review" to "other people's concurrent work is
 preserved as well".
 
+### Offsets are UTF-8 bytes, not characters
+
+A Yrs text — which is what `pycrdt` wraps — counts UTF-8 bytes in `len`,
+`insert` and `remove_range`. Python counts characters. `_changed_region`
+therefore compares the **encoded** forms and snaps both ends back to a
+character boundary before handing offsets to the document.
+
+This is not a detail: the two units agree only while a file is pure ASCII. When
+they were mixed, saving over the starter `main.py` — whose docstring contains
+an em dash — deleted two bytes too few and left stray characters behind, and
+other inputs truncated the file outright.
+`test_server_side_writes_keep_non_ascii_text_intact` pins it.
+
+## In the browser
+
+[`src/lib/collab.ts`](../src/lib/collab.ts) is the client half: it sends its
+Yjs state vector on connect, applies whatever the server says it is missing,
+and forwards every local update. [`CollabEditor`](../src/components/CollabEditor.tsx)
+binds that `Y.Text` to the Monaco model with `y-monaco`, so two people in one
+line both keep their work.
+
+Remote carets come from the **presence** socket rather than Yjs awareness,
+because the server already tracks where each member is and the same data drives
+the avatars and the status bar. One caveat worth knowing: a socket replaced by
+React's double-invoked effect must not clear the live one, or presence is sent
+into a closed connection and silently dropped.
+
 ## Concurrency control
 
 | Risk | Mitigation |

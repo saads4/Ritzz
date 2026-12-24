@@ -92,7 +92,15 @@ npm run dev
 docker compose up --build -d
 ```
 
-Open <http://localhost:3000>. Confirm the backend with:
+Open <http://localhost:3000>, create an account, and make a workspace — that
+opens the IDE at `/workspace/<id>`: files on the left, the shared editor in the
+middle, and the RITZZ panel on the right. Invite a second person from the
+toolbar and open the same file in another browser to see live editing.
+
+`/local` still edits a folder on this machine through the File System Access
+API, with no backend and no collaboration.
+
+Confirm the backend with:
 
 ```powershell
 curl http://localhost:8000/health
@@ -134,6 +142,9 @@ npx tsc --noEmit
 | `no password supplied` from PostgreSQL | `RITZZ_DATABASE_URL` needs the password, or use the SQLite default. |
 | Local-folder mode unavailable | The File System Access API needs Chrome or Edge. |
 | Frontend type errors after a pull | Delete `.next`, `npm install`, then `npx tsc --noEmit`. |
+| The RITZZ panel sits on "Working…" for minutes | Expected on CPU-only Ollama: one model call takes several minutes. `ollama ps` shows `100% CPU` when there is no GPU. Each step still streams as it completes. |
+| RITZZ answers but never proposes a change | Check the panel for a `tool` event saying `not approved`, and that your role is `editor` or above — a viewer's writes are denied by policy. |
+| An approval card never appears | The run must be live for a decision to reach it. After a backend restart, old pending requests can be decided but report that nothing was applied. |
 
 ## Execution sandbox
 

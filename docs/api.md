@@ -120,8 +120,76 @@ explicit avoids depending on its varint encoding.
 `GET /health` → `{ok, service, database, model, workspaces_dir}`. Useful for
 confirming which database and model a running instance picked up.
 
+## RITZZ agent
+
+All under `/api/workspaces/{id}/agent`.
+
+| Method | Path | Minimum role | Notes |
+|---|---|---|---|
+| `GET` | `/sessions` | viewer | Shared sessions, plus your own private ones |
+| `POST` | `/sessions` | viewer | `{title?, visibility?}` — `shared` (default) or `private` |
+| `GET` | `/sessions/{sid}` | viewer | `{session, messages[], tasks[], approvals[], running}` |
+| `PATCH` | `/sessions/{sid}` | author, else admin | Rename, or change visibility |
+| `DELETE` | `/sessions/{sid}` | author, else admin | 409 while a run is in flight |
+| `POST` | `/sessions/{sid}/messages` | viewer | `{message, resume_task_id?}` → **202** and the run descriptor; 409 if the session is already running |
+| `POST` | `/sessions/{sid}/cancel` | viewer | Stops at the next approval point |
+| `GET` | `/sessions/{sid}/stream` | viewer | Server-Sent Events for this session's runs |
+| `GET` | `/approvals?pending_only=` | viewer | Changes awaiting a decision |
+| `POST` | `/approvals/{aid}` | **editor** | `{approved, note?}`; 409 once decided |
+| `GET` | `/insight/graph` | viewer | AST knowledge graph nodes and edges |
+| `GET` | `/insight/patches` | viewer | The harness's own patch history and rollback ids |
+
+A viewer may converse with RITZZ — the harness denies it any write or command
+for that role — but may not approve a change, because approving one is an edit.
+
+### The event stream
+
+`GET /sessions/{sid}/stream` is `text/event-stream`. Subscribe **before**
+posting the message: subscriptions belong to the session, so a stream opened
+first receives the run from its first event. Comment frames (`: keep-alive`)
+arrive every 20s. Every frame is also stored as an `agent_messages` row, so a
+reload replays the transcript and the stream only carries what is new.
+
+| `kind` | Meaning |
+|---|---|
+| `run.started` | The run began; `synced_files` lists the documents flushed to disk first |
+| `context` | Retrieval and indexing progress |
+| `reasoning` | Which route the agent took |
+| `plan` | The implementation plan, its files and its tasks |
+| `generate` / `verify` | A file was generated; syntax verification passed or failed |
+| `tool` | One tool call: `{tool, ok, path, arguments, stdout, stderr, returncode, error}` |
+| `patch` | A proposed change, with its unified `diff` and graph impact |
+| `approval.requested` | `{approval_id, path, diff, additions, deletions, reason}` |
+| `approval.resolved` | `{approval_id, approved}` |
+| `tasks` | Task states, derived from tool and test results |
+| `debug` | A diagnosis of a failing test |
+| `result` | `test_summary`, `verification_error`, `debug_error` |
+| `message` | The closing assistant turn |
+| `error` | Something failed; the run says so rather than claiming success |
+| `run.finished` | `{status}` — `completed`, `failed`, `in_progress` or `cancelled` |
+
+## Version control
+
+All under `/api/workspaces/{id}/vcs`. Every call flushes the live documents
+first, so a commit records what people have actually typed.
+
+| Method | Path | Minimum role | Notes |
+|---|---|---|---|
+| `GET` | `/status?branch=` | viewer | `{branch, head, added, modified, deleted, clean, branches}` |
+| `GET` | `/diff?path=&branch=` | viewer | Unified diff of one path against the branch head |
+| `GET` | `/commits?branch=&limit=` | viewer | History, newest first |
+| `GET` | `/commits/{id}` | viewer | One commit with a per-file diff against its parent |
+| `POST` | `/commits` | editor | `{message, branch?}` → 201; 409 when nothing changed |
+| `GET` | `/branches` | viewer | `{current, branches[]}` |
+| `POST` | `/branches` | editor | `{name, from_branch?}` → 201; 409 if it exists |
+| `POST` | `/branches/{branch}/checkout` | editor | 409 while the tree is dirty, so no work is discarded |
+
+Commits are snapshots of every text file, stored as blobs addressed by content
+hash. A checkout writes through the shared documents, so open editors converge
+instead of being overwritten behind their backs.
+
 ## Not yet implemented
 
-Agent sessions, approvals, version control and project-intelligence endpoints
-are designed in the schema but their routers are still being built. See the
-status table in the [README](../README.md).
+Merging one branch into another: `MergeRequest` is defined in `schemas.py` but
+has no route. Workspace chat (`chat_messages`) and code comments
+(`code_comments`) have tables but no endpoints.

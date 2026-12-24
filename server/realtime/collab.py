@@ -167,11 +167,13 @@ class DocumentManager:
                 document.last_saved_sha = store.sha256_text(new_text)
                 return document
             before = document.doc.get_state()
+            # Replace only the span that actually differs, so an edit elsewhere
+            # in the file is untouched and merges as usual.
+            start, end_before, end_after = _changed_region(current, new_text)
+            replacement = new_text.encode("utf-8")[start:end_after].decode("utf-8")
             with document.doc.transaction():
-                start, end = _changed_region(current, new_text)
-                if end > start:
-                    del document.text[start:end]
-                replacement = new_text[start:len(new_text) - (len(current) - end)]
+                if end_before > start:
+                    del document.text[start:end_before]
                 if replacement:
                     document.text.insert(start, replacement)
             update = document.doc.get_update(before)
@@ -338,22 +340,41 @@ class DocumentManager:
         await self.forget(workspace_id, new_path)
 
 
-def _changed_region(before: str, after: str) -> tuple[int, int]:
-    """Find the span of `before` that differs, ignoring shared ends."""
+def _changed_region(before: str, after: str) -> tuple[int, int, int]:
+    """Find the span that differs, as UTF-8 byte offsets into both strings.
+
+    The offsets are bytes because that is what a Yrs text uses: `len`,
+    `insert` and `remove_range` all count UTF-8 bytes, not Python characters.
+    Mixing the two silently corrupts any file containing a character above
+    U+007F, so the comparison is done on the encoded bytes and both ends are
+    snapped back to a character boundary.
+    """
+    first = before.encode("utf-8")
+    second = after.encode("utf-8")
+
     start = 0
-    limit = min(len(before), len(after))
-    while start < limit and before[start] == after[start]:
+    limit = min(len(first), len(second))
+    while start < limit and first[start] == second[start]:
         start += 1
-    end_before = len(before)
-    end_after = len(after)
+    # A shared prefix can end inside a multi-byte character; step back to its
+    # first byte so neither offset splits one.
+    while start > 0 and start < len(first) and (first[start] & 0xC0) == 0x80:
+        start -= 1
+
+    end_before = len(first)
+    end_after = len(second)
     while (
         end_before > start
         and end_after > start
-        and before[end_before - 1] == after[end_after - 1]
+        and first[end_before - 1] == second[end_after - 1]
     ):
         end_before -= 1
         end_after -= 1
-    return start, end_before
+    # Likewise, a shared suffix can start mid-character.
+    while end_before < len(first) and (first[end_before] & 0xC0) == 0x80:
+        end_before += 1
+        end_after += 1
+    return start, end_before, min(end_after, len(second))
 
 
 documents = DocumentManager()

@@ -6,10 +6,11 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from .agentcore.runner import runner
 from .config import settings
 from .db import init_database
 from .realtime.hub import hub
-from .routers import auth, files, sockets, workspaces
+from .routers import agent, auth, files, sockets, vcs, workspaces
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s"
@@ -20,7 +21,9 @@ log = logging.getLogger("ritzz")
 async def lifespan(_app: FastAPI):
     """Prepare storage and let synchronous code publish to the event loop."""
     init_database()
-    hub.bind_loop(asyncio.get_running_loop())
+    loop = asyncio.get_running_loop()
+    hub.bind_loop(loop)
+    runner.bind_loop(loop)
     log.info(
         "RITZZ Core ready — database=%s",
         "sqlite" if settings.is_sqlite else "postgresql",
@@ -43,7 +46,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-for module in (auth, workspaces, files, sockets):
+for module in (auth, workspaces, files, agent, vcs, sockets):
     app.include_router(module.router)
 
 

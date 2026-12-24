@@ -1,6 +1,6 @@
 {
   "name": "ritzz",
-  "description": "RITZZ \u2014 Your Collaborative AI Coding Environment",
+  "description": "RITZZ — Your Collaborative AI Coding Environment",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -16,7 +16,7 @@
     "@xterm/xterm": "^6.0.0",
     "dexie": "^4.4.6",
     "lib0": "^0.2.121",
-    "next": "16.3.4",
+    "next": "^16.5.3",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "y-monaco": "^0.1.6",
